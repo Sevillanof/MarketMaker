@@ -74,15 +74,17 @@ pub fn NwCard(
                 <h5>{product.name.clone()}</h5>
                 {(show_category && !product.category.is_empty()).then(|| view! { <p>{product.category.clone()}</p> })}
                 <div class="nw-purchase-row">
-                    <strong>
-                        {format_price(cents)}
-                        {(product.compare_at_cents > cents).then(|| view! {
-                            <s><span class="sr-only">"Antes "</span>{format_price(product.compare_at_cents)}</s>
-                        })}
-                    </strong>
+                    <div class="nw-price">
+                        <strong>
+                            {format_price(cents)}
+                            {(product.compare_at_cents > cents).then(|| view! {
+                                <s><span class="sr-only">"Antes "</span>{format_price(product.compare_at_cents)}</s>
+                            })}
+                        </strong>
+                        {per.map(|c| view! { <p>{format!("{n} cuotas sin interés de {}", format_price(c))}</p> })}
+                    </div>
                     <crate::cart::CardCartButton product=product.clone() nw=cart_action/>
                 </div>
-                {per.map(|c| view! { <p>{format!("{n} cuotas sin interés de {}", format_price(c))}</p> })}
             </div>
             {open_cover(product.id.clone(), &product.name)}
         </article>

@@ -345,6 +345,13 @@
 .mk-nw .nw-product h5 { font-family: var(--mk-body, inherit); font-weight: 700; }
 @container nw (min-width: 701px) { .mk-d3 .nw-product .nw-product-info s { color: var(--ink); opacity: .72; } }
 @container nw (max-width: 700px) { .mk-m3 .nw-product .nw-product-info s { color: var(--ink); opacity: .72; } }
+/* Título arriba; abajo del todo, el precio grande a la izquierda y «Agregar al carrito» a la derecha. */
+.nw-price { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nw-price p { margin-top: 0; }
+.nw-price strong { margin-top: 0; }
+.nw-product-info .nw-purchase-row { align-items: center; padding-top: 12px; }
+@container nw (min-width: 701px) { .mk-d1 .nw-product { align-items: stretch; } .mk-d1 .nw-product-info { justify-content: flex-start; } }
+@container nw (max-width: 700px) { .mk-m1 .nw-product { align-items: stretch; } .mk-m1 .nw-product-info { justify-content: flex-start; } }
 /* «Flotante translúcida»: el panel nunca baja de 85 % para que el texto se lea sobre cualquier foto. */
 @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
 @container nw (min-width: 701px) { .mk-d3 .nw-product .nw-product-info { background: color-mix(in srgb, var(--panel) max(var(--panel-a, 75%), 85%), transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); } }

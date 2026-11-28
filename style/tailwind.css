@@ -4063,7 +4063,7 @@ dialog.mk-wiz::backdrop {
 .nw-section-link { font-size: calc(0.75rem * var(--nw-s) * var(--mk-r-button, 1)); }
 .nw-buy { font-size: calc(0.625rem * var(--nw-s) * var(--mk-r-button, 1)); }
 .nw-buy.is-plus { font-size: 1.125rem; }
-.nw-product strong { font-size: calc(0.8125rem * var(--nw-s) * var(--mk-r-price, 1)); }
+.nw-product strong { font-size: calc(1.25rem * var(--nw-s) * var(--mk-r-price, 1)); line-height: 1.15; }
 .nw-pdp-price strong { font-size: calc(1.5rem * var(--nw-s) * var(--mk-r-price, 1)); }
 .nw-ann,
 .nw-nav-links,
