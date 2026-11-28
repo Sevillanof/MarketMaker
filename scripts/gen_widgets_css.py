@@ -215,6 +215,9 @@ TAIL = """
 .nw-hero-photo { min-height: 0; }
 @container nw (min-width: 701px) { .mk-d1 .nw-hero { margin: 0; } .mk-d1 .nw-hero-wrap { padding: 4%; } }
 @container nw (max-width: 700px) { .mk-m1 .nw-hero { margin: 0; } .mk-m1 .nw-hero-wrap { padding: 4%; } }
+/* Portada «Marco editorial»: el fondo de alrededor es del color de la tarjeta y la tarjeta flota con sombra. */
+@container nw (min-width: 701px) { .mk-d1 .nw-hero-wrap { background: var(--hero); } .mk-d1 .nw-hero { box-shadow: 0 12px 30px rgb(0 0 0 / .16), 0 2px 6px rgb(0 0 0 / .10); } }
+@container nw (max-width: 700px) { .mk-m1 .nw-hero-wrap { background: var(--hero); } .mk-m1 .nw-hero { box-shadow: 0 12px 30px rgb(0 0 0 / .16), 0 2px 6px rgb(0 0 0 / .10); } }
 .nw-hero.nw-veil::after { background: rgb(0 0 0 / var(--nw-veil, 0.68)); }
 
 /* El envoltorio de la foto de la portada recorta con la forma del diseño (arco, esquinas). */
