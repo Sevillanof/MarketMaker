@@ -236,12 +236,14 @@ TAIL = """
 .nw-price { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nw-price p { margin-top: 0; }
 .nw-price strong { margin-top: 0; }
+.nw-price { align-self: flex-end; align-items: flex-end; text-align: right; max-width: 100%; }
+.nw-price strong, .nw-price s, .nw-price p { text-align: right; }
 .nw-product-info .nw-purchase-row { align-items: center; padding-top: 12px; }
 @container nw (min-width: 701px) { .mk-d1 .nw-product { align-items: stretch; } .mk-d1 .nw-product-info { justify-content: flex-start; } }
 @container nw (max-width: 700px) { .mk-m1 .nw-product { align-items: stretch; } .mk-m1 .nw-product-info { justify-content: flex-start; } }
 /* Sin saltos de línea raros: el precio se achica con el ancho de la tarjeta (nunca se corta ni baja
    de renglón), el precio anterior va en su propia línea y el botón no parte su texto.
-   El precio va arriba y el botón en su propia fila, siempre abajo a la derecha. */
+   El precio va a la derecha, justo encima del botón, siempre abajo a la derecha. */
 .nw-product-info { container: card / inline-size; }
 .nw-price strong { display: block; white-space: nowrap; }
 .nw-price s { display: block; margin-left: 0; }
