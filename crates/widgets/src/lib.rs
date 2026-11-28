@@ -549,8 +549,15 @@ pub fn ProductGridWidget(
         favorite: props.cards.card_favorite,
         cart_action: if props.cart_action == "plus" { "plus" } else { "text" },
     };
+    // Todas las tarjetas usan el mismo tamaño de precio: el del precio más largo, así entra
+    // en la tarjeta más angosta y las filas quedan alineadas.
+    let len = products
+        .iter()
+        .map(|p| ui::format_price(p.price_cents).chars().count())
+        .max()
+        .unwrap_or(9);
     let style = format!(
-        "{}--panel-a:{}%;",
+        "{}--panel-a:{}%;--len:{len};",
         nw_colors(&props.bg, &props.ink),
         props.panel_opacity.clamp(75, 100)
     );
