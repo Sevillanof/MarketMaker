@@ -77,6 +77,14 @@ pub fn NwCard(
                 } else {
                     view! { <p>{product.category.clone()}</p> }.into_any()
                 })}
+                {if show_installments {
+                    match per {
+                        Some(c) => view! { <p>{format!("{n} cuotas sin interés de {}", format_price(c))}</p> }.into_any(),
+                        None => view! { <p class="nw-ph" aria-hidden="true">"\u{a0}"</p> }.into_any(),
+                    }
+                } else {
+                    ().into_any()
+                }}
                 <div class="nw-purchase-row">
                     <div class="nw-price">
                         // El precio tachado va arriba y siempre ocupa su renglón, así el precio queda fijo.
@@ -86,14 +94,6 @@ pub fn NwCard(
                             view! { <s class="nw-ph" aria-hidden="true">"\u{a0}"</s> }.into_any()
                         }}
                         <strong>{format_price(cents)}</strong>
-                        {if show_installments {
-                            match per {
-                                Some(c) => view! { <p>{format!("{n} cuotas sin interés de {}", format_price(c))}</p> }.into_any(),
-                                None => view! { <p class="nw-ph" aria-hidden="true">"\u{a0}"</p> }.into_any(),
-                            }
-                        } else {
-                            ().into_any()
-                        }}
                     </div>
                     <crate::cart::CardCartButton product=product.clone() nw=cart_action/>
                 </div>

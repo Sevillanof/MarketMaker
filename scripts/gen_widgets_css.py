@@ -233,12 +233,12 @@ TAIL = """
 @container nw (min-width: 701px) { .mk-d3 .nw-product .nw-product-info s { color: var(--ink); opacity: .72; } }
 @container nw (max-width: 700px) { .mk-m3 .nw-product .nw-product-info s { color: var(--ink); opacity: .72; } }
 /* Título arriba; abajo del todo, el precio grande a la izquierda y «Agregar al carrito» a la derecha. */
-.nw-price { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nw-price { display: flex; flex-direction: column; gap: 0; min-width: 0; }
 .nw-price p { margin-top: 0; }
 .nw-price strong { margin-top: 0; }
 .nw-price { align-self: flex-end; align-items: flex-end; text-align: right; max-width: 100%; }
 .nw-price strong, .nw-price s, .nw-price p { text-align: right; }
-.nw-product-info .nw-purchase-row { align-items: center; padding-top: 12px; }
+.nw-product-info .nw-purchase-row { align-items: center; padding-top: 7px; }
 @container nw (min-width: 701px) { .mk-d1 .nw-product { align-items: stretch; } .mk-d1 .nw-product-info { justify-content: flex-start; } }
 @container nw (max-width: 700px) { .mk-m1 .nw-product { align-items: stretch; } .mk-m1 .nw-product-info { justify-content: flex-start; } }
 /* Sin saltos de línea raros: el precio se achica con el ancho de la tarjeta (nunca se corta ni baja
@@ -248,7 +248,7 @@ TAIL = """
 .nw-price strong { display: block; white-space: nowrap; }
 .nw-price s { display: block; margin-left: 0; line-height: 1.3; }
 .nw-ph { text-decoration: none; visibility: hidden; }
-.nw-purchase-row { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 8px; }
+.nw-purchase-row { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; }
 .nw-purchase-row .nw-buy { align-self: flex-end; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nw-price strong { margin-top: 0; }
 /* «Flotante translúcida»: el panel nunca baja de 85 % para que el texto se lea sobre cualquier foto. */
