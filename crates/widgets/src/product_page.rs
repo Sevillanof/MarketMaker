@@ -377,7 +377,7 @@ pub fn VariantBuy(
         let name_attr = format!("{group}-color");
         view! {
             <fieldset class="mk-pvar-set">
-                <legend class="mk-pvar-lbl">"Color: " <span>{move || { let c = pick.color.get(); if c.is_empty() { "elegí uno".to_string() } else { c } }}</span></legend>
+                <legend class="mk-pvar-lbl">"Color"<span>{move || { let c = pick.color.get(); if c.is_empty() { ": elegí uno".to_string() } else { format!(": {c}") } }}</span></legend>
                 <div class="mk-pswatches">
                     {colors.into_iter().map(|c| {
                         let name = c.name.clone();
@@ -420,7 +420,7 @@ pub fn VariantBuy(
         let name_attr = format!("{group}-size");
         view! {
             <fieldset class="mk-pvar-set">
-                <legend class="mk-pvar-lbl">{size_word}": " <span>{move || { let s = pick.size.get(); if s.is_empty() { "elegí uno".to_string() } else { s } }}</span></legend>
+                <legend class="mk-pvar-lbl">{size_word}<span>{move || { let s = pick.size.get(); if s.is_empty() { ": elegí uno".to_string() } else { format!(": {s}") } }}</span></legend>
                 <div class="mk-psizes">
                     {sizes.into_iter().map(|s| {
                         let s2 = s.clone();
@@ -486,6 +486,8 @@ pub fn VariantBuy(
             {color_set}
             {size_set}
             <div aria-live="polite" class="min-h-4 empty:hidden">{note}</div>
+            <div class="mk-fd-buy">
+            <span class="mk-fd-lbl" aria-hidden="true">"Cantidad"</span>
             <div class="mk-pvar-buy flex flex-nowrap items-start gap-2" class:mk-buy-b=stacked>
                 {move || view! { <crate::cart::QtyStepper value=qty label="Cantidad" max=max.get() disabled=cart.is_none()/> }}
                 <button type="button" class="btn btn-primary mk-btn min-w-0 flex-1"
@@ -514,6 +516,7 @@ pub fn VariantBuy(
                 </button>
             </div>
             {cart.map(|cart| view! { <crate::cart::AddedNotice notice cart/> })}
+            </div>
         </div>
     }
 }
@@ -598,6 +601,21 @@ pub fn ProductSheetWidget(
             </div>
         }
     });
+    // Anterior / siguiente sobre la foto y «1 / 2» (solo con varias fotos; la
+    // ficha de la tienda los muestra, el resto de los diseños no).
+    let arrows = (total > 1).then(|| {
+        view! {
+            <div class="nw-pdp-nav">
+                <button type="button" aria-label="Foto anterior" disabled=move || sel.get() == 0
+                    on:click=move |_| sel.update(|i| *i = i.saturating_sub(1))>"‹"</button>
+                <button type="button" aria-label="Foto siguiente" disabled=move || { sel.get() + 1 >= total }
+                    on:click=move |_| sel.update(|i| *i = (*i + 1).min(total - 1))>"›"</button>
+            </div>
+        }
+    });
+    let counter = (total > 1).then(|| {
+        view! { <span class="nw-pdp-count" aria-hidden="true">{move || format!("{} / {total}", sel.get().min(total - 1) + 1)}</span> }
+    });
     let tag = props.badge.trim().to_string();
     let heart = props.show_favorite.then(|| {
         view! { <crate::FavoriteHeart product_id=p.id.clone() name=p.name.clone()/> }
@@ -607,6 +625,10 @@ pub fn ProductSheetWidget(
     let share_static = (props.show_share && editing).then(|| {
         view! { <span class="nw-pdp-share"><span class="nw-pdp-sharebtn">"Compartir"</span></span> }
     });
+    // En la ventana de la tienda, Compartir va como botón redondo sobre la
+    // foto (la maqueta no lo trae junto al nombre).
+    let share_photo = (props.show_share && !editing)
+        .then(|| view! { <span class="nw-pdp-sharephoto"><crate::ShareButton product=p.clone() on_photo=true/></span> });
     let category = (props.show_category && !p.category.is_empty()).then(|| p.category.clone());
     let trust = props.show_trust.then(|| {
         props
@@ -650,8 +672,11 @@ pub fn ProductSheetWidget(
                         <div class="nw-img">{main}</div>
                         {(!tag.is_empty()).then(|| view! { <span class="nw-pdp-tag">{tag}</span> })}
                         {heart}
+                        {share_photo}
+                        {arrows}
                     </div>
                     {thumbs}
+                    {counter}
                 </div>
                 <div class="nw-pdp-info">
                     <div class="nw-pdp-top">

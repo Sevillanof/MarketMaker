@@ -187,6 +187,7 @@ pub fn ProductDialog(
     let dialog_ref = NodeRef::<leptos::html::Dialog>::new();
     let box_ref = NodeRef::<Div>::new();
     let products = StoredValue::new(products);
+    let cart = use_context::<Cart>().filter(|_| !editing);
     let open_class = match modal.open.as_str() {
         "drawer" => "mk-open-drawer",
         "sheet" => "mk-open-sheet",
@@ -222,11 +223,27 @@ pub fn ProductDialog(
             on:close=move |_| open.set(None)
         >
             <div class="modal-box mk-dialog-box" node_ref=box_ref>
-                <form method="dialog" class="absolute right-2 top-2 z-10">
-                    <button class="btn btn-sm btn-circle btn-ghost" aria-label="Cerrar">
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-                    </button>
-                </form>
+                // Encabezado fijo: título, carrito (se abre encima, la ficha
+                // queda abierta) y cerrar.
+                <header class="mk-fd-head">
+                    <h2>"Detalle del producto"</h2>
+                    {cart.map(|cart| view! {
+                        <button type="button" class="mk-fd-cart" aria-haspopup="dialog"
+                            aria-label=move || match cart.count() {
+                                0 => "Ver carrito, vacío".to_string(),
+                                n => format!("Ver carrito, {}", cart::products_label(n)),
+                            }
+                            on:click=move |_| cart.open.set(true)>
+                            <cart::BagIcon class="h-5 w-5"/>
+                            <span class="mk-fd-count">{move || cart.count()}</span>
+                        </button>
+                    })}
+                    <form method="dialog">
+                        <button class="mk-fd-close" aria-label="Cerrar">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                        </button>
+                    </form>
+                </header>
                 {move || product.get().map(|p| {
                     // Color y talle elegidos, compartidos por la foto y el botón.
                     provide_context(product_page::VariantPick::new());
@@ -235,7 +252,7 @@ pub fn ProductDialog(
                         editing,
                         product: Some(p),
                     };
-                    view! { <div class="mk-sheetflow">{flow_nodes(nodes.get_value(), &ctx)}</div> }
+                    view! { <div class="mk-sheetflow mk-fd-body">{flow_nodes(nodes.get_value(), &ctx)}</div> }
                 })}
             </div>
             <form method="dialog" class="modal-backdrop">
@@ -334,7 +351,7 @@ pub fn ShareButton(
     if on_photo {
         view! {
             <button type="button" class="mk-fav mk-share-photo absolute right-2 z-10" aria-label="Compartir" on:click=share>{icon}</button>
-            <span role="status" class="mk-share-note absolute right-12 z-10 rounded-field bg-base-100 px-2 py-1 text-xs shadow empty:hidden">{note}</span>
+            {move || { let n = note(); (!n.is_empty()).then(|| view! { <span role="status" class="mk-share-note absolute right-12 z-10 rounded-field bg-base-100 px-2 py-1 text-xs shadow">{n}</span> }) }}
         }
         .into_any()
     } else if inline {
