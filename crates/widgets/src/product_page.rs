@@ -623,6 +623,10 @@ pub fn ProductSheetWidget(
     let share_static = (props.show_share && editing).then(|| {
         view! { <span class="nw-pdp-share"><span class="nw-pdp-sharebtn">"Compartir"</span></span> }
     });
+    // En la ventana de la tienda, Compartir va como botón redondo sobre la
+    // foto (la maqueta no lo trae junto al nombre).
+    let share_photo = (props.show_share && !editing)
+        .then(|| view! { <span class="nw-pdp-sharephoto"><crate::ShareButton product=p.clone() on_photo=true/></span> });
     let category = (props.show_category && !p.category.is_empty()).then(|| p.category.clone());
     let trust = props.show_trust.then(|| {
         props
@@ -666,6 +670,7 @@ pub fn ProductSheetWidget(
                         <div class="nw-img">{main}</div>
                         {(!tag.is_empty()).then(|| view! { <span class="nw-pdp-tag">{tag}</span> })}
                         {heart}
+                        {share_photo}
                         {arrows}
                     </div>
                     {thumbs}

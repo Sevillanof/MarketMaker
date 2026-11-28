@@ -235,7 +235,7 @@ pub fn ProductDialog(
                             }
                             on:click=move |_| cart.open.set(true)>
                             <cart::BagIcon class="h-5 w-5"/>
-                            {move || (cart.count() > 0).then(|| view! { <span class="mk-fd-count">{cart.count()}</span> })}
+                            <span class="mk-fd-count">{move || cart.count()}</span>
                         </button>
                     })}
                     <form method="dialog">
@@ -351,7 +351,7 @@ pub fn ShareButton(
     if on_photo {
         view! {
             <button type="button" class="mk-fav mk-share-photo absolute right-2 z-10" aria-label="Compartir" on:click=share>{icon}</button>
-            <span role="status" class="mk-share-note absolute right-12 z-10 rounded-field bg-base-100 px-2 py-1 text-xs shadow empty:hidden">{note}</span>
+            {move || { let n = note(); (!n.is_empty()).then(|| view! { <span role="status" class="mk-share-note absolute right-12 z-10 rounded-field bg-base-100 px-2 py-1 text-xs shadow">{n}</span> }) }}
         }
         .into_any()
     } else if inline {
