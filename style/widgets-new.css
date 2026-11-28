@@ -352,6 +352,15 @@
 .nw-product-info .nw-purchase-row { align-items: center; padding-top: 12px; }
 @container nw (min-width: 701px) { .mk-d1 .nw-product { align-items: stretch; } .mk-d1 .nw-product-info { justify-content: flex-start; } }
 @container nw (max-width: 700px) { .mk-m1 .nw-product { align-items: stretch; } .mk-m1 .nw-product-info { justify-content: flex-start; } }
+/* Sin saltos de línea raros: el precio se achica con el ancho de la tarjeta (nunca se corta ni baja
+   de renglón), el precio anterior va en su propia línea y el botón no parte su texto.
+   El precio va arriba y el botón en su propia fila, siempre abajo a la derecha. */
+.nw-product-info { container: card / inline-size; }
+.nw-price strong { display: block; white-space: nowrap; }
+.nw-price s { display: block; margin-left: 0; }
+.nw-purchase-row { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 8px; }
+.nw-purchase-row .nw-buy { align-self: flex-end; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nw-price strong { margin-top: 0; }
 /* «Flotante translúcida»: el panel nunca baja de 85 % para que el texto se lea sobre cualquier foto. */
 @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
 @container nw (min-width: 701px) { .mk-d3 .nw-product .nw-product-info { background: color-mix(in srgb, var(--panel) max(var(--panel-a, 75%), 85%), transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); } }
