@@ -377,7 +377,7 @@ pub fn VariantBuy(
         let name_attr = format!("{group}-color");
         view! {
             <fieldset class="mk-pvar-set">
-                <legend class="mk-pvar-lbl">"Color: " <span>{move || { let c = pick.color.get(); if c.is_empty() { "elegí uno".to_string() } else { c } }}</span></legend>
+                <legend class="mk-pvar-lbl">"Color"<span>{move || { let c = pick.color.get(); if c.is_empty() { ": elegí uno".to_string() } else { format!(": {c}") } }}</span></legend>
                 <div class="mk-pswatches">
                     {colors.into_iter().map(|c| {
                         let name = c.name.clone();
@@ -420,7 +420,7 @@ pub fn VariantBuy(
         let name_attr = format!("{group}-size");
         view! {
             <fieldset class="mk-pvar-set">
-                <legend class="mk-pvar-lbl">{size_word}": " <span>{move || { let s = pick.size.get(); if s.is_empty() { "elegí uno".to_string() } else { s } }}</span></legend>
+                <legend class="mk-pvar-lbl">{size_word}<span>{move || { let s = pick.size.get(); if s.is_empty() { ": elegí uno".to_string() } else { format!(": {s}") } }}</span></legend>
                 <div class="mk-psizes">
                     {sizes.into_iter().map(|s| {
                         let s2 = s.clone();
@@ -486,6 +486,7 @@ pub fn VariantBuy(
             {color_set}
             {size_set}
             <div aria-live="polite" class="min-h-4 empty:hidden">{note}</div>
+            <div class="mk-fd-buy">
             <span class="mk-fd-lbl" aria-hidden="true">"Cantidad"</span>
             <div class="mk-pvar-buy flex flex-nowrap items-start gap-2" class:mk-buy-b=stacked>
                 {move || view! { <crate::cart::QtyStepper value=qty label="Cantidad" max=max.get() disabled=cart.is_none()/> }}
@@ -515,6 +516,7 @@ pub fn VariantBuy(
                 </button>
             </div>
             {cart.map(|cart| view! { <crate::cart::AddedNotice notice cart/> })}
+            </div>
         </div>
     }
 }

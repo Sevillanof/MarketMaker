@@ -790,6 +790,7 @@ pub fn AddToCart(
     // La cantidad y el botón en una línea; debajo, lo que sigue al agregar.
     view! {
         <div class="mk-pbtn flex h-full flex-col gap-2">
+        <div class="mk-fd-buy">
         <span class="mk-fd-lbl" aria-hidden="true">"Cantidad"</span>
         <div class="flex flex-nowrap items-start gap-2" class:mk-buy-b=stacked>
             {move || view! { <QtyStepper value=qty label=qty_label.clone() max=room.get().max(1)/> }}
@@ -820,6 +821,7 @@ pub fn AddToCart(
             </span>
         </div>
         <AddedNotice notice cart/>
+        </div>
         </div>
     }
     .into_any()

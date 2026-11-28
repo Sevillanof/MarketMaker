@@ -4544,7 +4544,37 @@ dialog.mk-open-center .mk-dialog-box {
 /* La fila de compra va dentro del flujo de la ficha (sin la barra pegada del
    diseño anterior) y, si no entra, el botón pasa a la línea de abajo. */
 .mk-fd-body .mk-pvar-buy,
-.mk-fd-body .mk-pbtn > .flex { position: static; margin: 0; padding: 0; background: none; box-shadow: none; flex-wrap: wrap; align-items: stretch; }
-.mk-fd-body .mk-pvar-buy .btn-primary,
-.mk-fd-body .mk-pbtn > .flex .btn-primary { flex: 1 1 150px; min-width: 150px; }
+.mk-fd-body .mk-pbtn > .flex, .mk-fd-body .mk-fd-buy > .flex { position: static; margin: 0; padding: 0; background: none; box-shadow: none; flex-wrap: wrap; align-items: stretch; }
+.mk-fd-body .mk-fd-buy .btn-primary { flex: 1 1 150px; min-width: 150px; }
 .mk-fd-body .mk-pvar > * { padding-inline: 0; margin-bottom: 0; }
+/* La compra termina a la altura del final de la foto (las miniaturas quedan
+   debajo): 60 px (miniatura + separación) menos los 30 px del renglón «Agregado». */
+@media (min-width: 701px) {
+  dialog.mk-open-center .mk-fd-body .nw-pdp:has(.nw-pdp-thumbs) .nw-pdp-info { padding-bottom: 30px; }
+}
+/* En la ficha el color o talle elegido ya se ve marcado: el título dice solo
+   «Color» / «Talle», sin repetir el nombre. */
+.mk-fd-body .mk-pvar-lbl span { display: none; }
+/* Compartir a la izquierda del corazón (no choca con las flechas de la foto). */
+.mk-fd-body .nw-pdp-main .mk-share-photo { right: 56px; top: 12px; }
+.mk-fd-body .nw-pdp-main .mk-share-note { right: 100px; top: 16px; }
+/* Cantidad y «Agregar al carrito»: en compu siguen el reparto de la maqueta
+   (el contenedor no cuenta); en celular quedan pegados al fondo de la ventana. */
+.mk-fd-buy { display: contents; }
+.mk-fd-body .nw-pdp-buy > .mk-pbtn > .mk-fd-buy { order: 5; }
+.mk-fd-body .mk-fd-buy > * { order: 5; }
+@media (max-width: 700px) {
+  .mk-fd-body .mk-fd-buy,
+  .mk-fd-body .nw-pdp-buy > .mk-pbtn > .mk-fd-buy {
+    display: block;
+    position: sticky;
+    bottom: -17px;
+    z-index: 5;
+    margin: 12px -15px -17px;
+    padding: 10px 15px 14px;
+    background: var(--color-base-100);
+    box-shadow: 0 -8px 16px -8px rgb(0 0 0 / 0.12);
+  }
+  .mk-fd-body .mk-fd-lbl { margin: 0 0 6px; }
+  .mk-fd-body .mk-fd-added { margin-top: 4px; }
+}
