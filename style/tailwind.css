@@ -799,6 +799,15 @@ dialog .mk-grid,
   .mk-node:has(.mk-ann, .mk-tagrow, .mk-steps, .mk-stats, .mk-logos, .mk-tagcol, .mk-catside, .mk-catpage, .mk-catcards, .mk-faq, .mk-social) {
     height: auto;
   }
+  /* Los widgets nuevos se adaptan al ancho que tengan: el alto del bloque es
+     un mínimo y crece lo que haga falta, nunca corta el contenido. */
+  .mk-node:has(.mk-nw-fit) {
+    height: auto;
+    min-height: calc(var(--h) * 8px - var(--mk-gap, 0px));
+  }
+  .mk-node-under:has(.mk-nw-fit) {
+    min-height: calc((var(--h) - var(--lift) + var(--up)) * 8px - var(--mk-gap, 0px));
+  }
   .mk-ann {
     min-height: 2rem;
     padding-block: 0.375rem;

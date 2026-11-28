@@ -216,6 +216,24 @@ TAIL = """
 @container nw (min-width: 701px) { .mk-d1 .nw-hero { margin: 0; } .mk-d1 .nw-hero-wrap { padding: 4%; } }
 @container nw (max-width: 700px) { .mk-m1 .nw-hero { margin: 0; } .mk-m1 .nw-hero-wrap { padding: 4%; } }
 .nw-hero.nw-veil::after { background: rgb(0 0 0 / var(--nw-veil, 0.68)); }
+
+/* El envoltorio de la foto de la portada recorta con la forma del diseño (arco, esquinas). */
+.nw-hero-photo { overflow: hidden; }
+/* Las tarjetas de una fila miden lo mismo y el precio queda abajo, aunque un nombre sea largo. */
+.nw-products { align-items: stretch; }
+.nw-product { display: flex; flex-direction: column; }
+.nw-product > .nw-img { flex: none; }
+.nw-product-info { flex: 1; display: flex; flex-direction: column; }
+.nw-product-info .nw-purchase-row { margin-top: auto; padding-top: 7px; }
+/* El nombre del producto es texto de tarjeta (sans, en negrita), no un título. */
+.mk-nw .nw-product h5 { font-family: var(--mk-body, inherit); font-weight: 700; }
+@container nw (min-width: 701px) { .mk-d3 .nw-product .nw-product-info s { color: var(--ink); opacity: .72; } }
+@container nw (max-width: 700px) { .mk-m3 .nw-product .nw-product-info s { color: var(--ink); opacity: .72; } }
+/* «Flotante translúcida»: el panel nunca baja de 85 % para que el texto se lea sobre cualquier foto. */
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+@container nw (min-width: 701px) { .mk-d3 .nw-product .nw-product-info { background: color-mix(in srgb, var(--panel) max(var(--panel-a, 75%), 85%), transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); } }
+@container nw (max-width: 700px) { .mk-m3 .nw-product .nw-product-info { background: color-mix(in srgb, var(--panel) max(var(--panel-a, 75%), 85%), transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); } }
+}
 """
 
 if __name__ == "__main__":
