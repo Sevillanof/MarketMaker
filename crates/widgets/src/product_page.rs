@@ -72,16 +72,28 @@ pub fn NwCard(
             </div>
             <div class="nw-product-info">
                 <h5>{product.name.clone()}</h5>
-                {(show_category && !product.category.is_empty()).then(|| view! { <p>{product.category.clone()}</p> })}
+                {show_category.then(|| if product.category.is_empty() {
+                    view! { <p class="nw-ph" aria-hidden="true">"\u{a0}"</p> }.into_any()
+                } else {
+                    view! { <p>{product.category.clone()}</p> }.into_any()
+                })}
                 <div class="nw-purchase-row">
                     <div class="nw-price">
-                        <strong>
-                            {format_price(cents)}
-                            {(product.compare_at_cents > cents).then(|| view! {
-                                <s><span class="sr-only">"Antes "</span>{format_price(product.compare_at_cents)}</s>
-                            })}
-                        </strong>
-                        {per.map(|c| view! { <p>{format!("{n} cuotas sin interés de {}", format_price(c))}</p> })}
+                        // El precio tachado va arriba y siempre ocupa su renglón, así el precio queda fijo.
+                        {if product.compare_at_cents > cents {
+                            view! { <s><span class="sr-only">"Antes "</span>{format_price(product.compare_at_cents)}</s> }.into_any()
+                        } else {
+                            view! { <s class="nw-ph" aria-hidden="true">"\u{a0}"</s> }.into_any()
+                        }}
+                        <strong>{format_price(cents)}</strong>
+                        {if show_installments {
+                            match per {
+                                Some(c) => view! { <p>{format!("{n} cuotas sin interés de {}", format_price(c))}</p> }.into_any(),
+                                None => view! { <p class="nw-ph" aria-hidden="true">"\u{a0}"</p> }.into_any(),
+                            }
+                        } else {
+                            ().into_any()
+                        }}
                     </div>
                     <crate::cart::CardCartButton product=product.clone() nw=cart_action/>
                 </div>
