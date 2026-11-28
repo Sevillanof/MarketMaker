@@ -549,14 +549,20 @@ pub fn ProductGridWidget(
         favorite: props.cards.card_favorite,
         cart_action: if props.cart_action == "plus" { "plus" } else { "text" },
     };
+    // Todas las tarjetas usan el mismo tamaño de precio: el del precio más largo, así entra
+    // en la tarjeta más angosta y las filas quedan alineadas.
+    let len = products
+        .iter()
+        .map(|p| ui::format_price(p.price_cents).chars().count())
+        .max()
+        .unwrap_or(9);
     let style = format!(
-        "{}--radius:{}px;--panel-a:{}%;",
+        "{}--panel-a:{}%;--len:{len};",
         nw_colors(&props.bg, &props.ink),
-        props.radius.clamp(0, 24),
         props.panel_opacity.clamp(75, 100)
     );
     view! {
-        <div class="mk-nw h-full overflow-hidden">
+        <div class="mk-nw mk-nw-fit h-full overflow-hidden">
             <section class="nw-section" style=style>
                 <NwHead kicker=props.kicker.clone() title=props.title.clone() show_all=props.show_all
                     all_label=props.all_label.clone() all_href=props.all_href.clone() editing/>
@@ -1010,14 +1016,13 @@ pub fn CategoriesWidget(props: CategoriesProps, editing: bool) -> impl IntoView 
         _ => "1.25".to_string(),
     };
     let style = format!(
-        "{}--nw-ratio:{ratio};--nw-rad:{}px;",
-        nw_colors(&props.bg, &props.ink),
-        props.radius.clamp(0, 24)
+        "{}--nw-ratio:{ratio};",
+        nw_colors(&props.bg, &props.ink)
     );
     let n = props.items.len().clamp(1, 4);
     let arrow = props.arrow;
     view! {
-        <div class="mk-nw h-full overflow-hidden">
+        <div class="mk-nw mk-nw-fit h-full overflow-hidden">
             <section class="nw-section" style=style>
                 <NwHead kicker=props.kicker.clone() title=props.title.clone() show_all=props.show_all
                     all_label=props.all_label.clone() all_href=props.all_href.clone() editing/>
