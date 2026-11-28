@@ -486,6 +486,7 @@ pub fn VariantBuy(
             {color_set}
             {size_set}
             <div aria-live="polite" class="min-h-4 empty:hidden">{note}</div>
+            <span class="mk-fd-lbl" aria-hidden="true">"Cantidad"</span>
             <div class="mk-pvar-buy flex flex-nowrap items-start gap-2" class:mk-buy-b=stacked>
                 {move || view! { <crate::cart::QtyStepper value=qty label="Cantidad" max=max.get() disabled=cart.is_none()/> }}
                 <button type="button" class="btn btn-primary mk-btn min-w-0 flex-1"
@@ -598,6 +599,21 @@ pub fn ProductSheetWidget(
             </div>
         }
     });
+    // Anterior / siguiente sobre la foto y «1 / 2» (solo con varias fotos; la
+    // ficha de la tienda los muestra, el resto de los diseños no).
+    let arrows = (total > 1).then(|| {
+        view! {
+            <div class="nw-pdp-nav">
+                <button type="button" aria-label="Foto anterior" disabled=move || sel.get() == 0
+                    on:click=move |_| sel.update(|i| *i = i.saturating_sub(1))>"‹"</button>
+                <button type="button" aria-label="Foto siguiente" disabled=move || { sel.get() + 1 >= total }
+                    on:click=move |_| sel.update(|i| *i = (*i + 1).min(total - 1))>"›"</button>
+            </div>
+        }
+    });
+    let counter = (total > 1).then(|| {
+        view! { <span class="nw-pdp-count" aria-hidden="true">{move || format!("{} / {total}", sel.get().min(total - 1) + 1)}</span> }
+    });
     let tag = props.badge.trim().to_string();
     let heart = props.show_favorite.then(|| {
         view! { <crate::FavoriteHeart product_id=p.id.clone() name=p.name.clone()/> }
@@ -650,8 +666,10 @@ pub fn ProductSheetWidget(
                         <div class="nw-img">{main}</div>
                         {(!tag.is_empty()).then(|| view! { <span class="nw-pdp-tag">{tag}</span> })}
                         {heart}
+                        {arrows}
                     </div>
                     {thumbs}
+                    {counter}
                 </div>
                 <div class="nw-pdp-info">
                     <div class="nw-pdp-top">

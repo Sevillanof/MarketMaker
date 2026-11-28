@@ -773,6 +773,7 @@ pub fn AddToCart(
         // En el editor: igual que en la tienda, pero quieto.
         return view! {
             <div class="mk-pbtn flex h-full flex-wrap items-start gap-2" class:mk-buy-b=stacked>
+                <span class="mk-fd-lbl" aria-hidden="true">"Cantidad"</span>
                 <QtyStepper value=qty label="Cantidad" disabled=true/>
                 <span class="btn btn-primary mk-btn flex-1">{label}</span>
             </div>
@@ -782,15 +783,14 @@ pub fn AddToCart(
     let id = StoredValue::new(product.id.clone());
     let added = RwSignal::new(false);
     let in_cart = move || id.with_value(|id| cart.qty_of(id));
-    let has = Memo::new(move |_| in_cart() > 0);
     // Lo que todavía se puede sumar: lo que queda menos lo que ya está en el carrito.
     let room = Memo::new(move |_| id.with_value(|id| cart.limit(id)).saturating_sub(in_cart()));
-    let open_product = use_context::<crate::OpenProduct>();
     let qty_label = format!("Cantidad de {}", product.name);
     let notice = RwSignal::new(None::<String>);
     // La cantidad y el botón en una línea; debajo, lo que sigue al agregar.
     view! {
         <div class="mk-pbtn flex h-full flex-col gap-2">
+        <span class="mk-fd-lbl" aria-hidden="true">"Cantidad"</span>
         <div class="flex flex-nowrap items-start gap-2" class:mk-buy-b=stacked>
             {move || view! { <QtyStepper value=qty label=qty_label.clone() max=room.get().max(1)/> }}
             <button type="button" class="btn btn-primary mk-btn min-w-0 flex-1"
@@ -815,18 +815,6 @@ pub fn AddToCart(
                     view! { <span class="truncate">{label.clone()}</span> }.into_any()
                 }}
             </button>
-            <Show when=move || has.get() && notice.with(Option::is_none)>
-                <button type="button" class="btn btn-outline btn-primary mk-view-cart shrink-0" aria-haspopup="dialog"
-                    aria-label=move || format!("Ver carrito, tenés {} de este producto", in_cart())
-                    on:click=move |_| {
-                        if let Some(crate::OpenProduct(open)) = open_product {
-                            open.set(None);
-                        }
-                        cart.open.set(true);
-                    }>
-                    <BagIcon class="h-5 w-5"/>"Ver carrito"
-                </button>
-            </Show>
             <span class="sr-only" aria-live="polite">
                 {move || added.get().then(|| format!("Agregado. Tenés {} en el carrito.", in_cart()))}
             </span>
@@ -837,41 +825,25 @@ pub fn AddToCart(
     .into_any()
 }
 
-/// Lo que sigue después de agregar desde la ficha: ir al carrito o seguir
-/// mirando (las dos cierran la ficha).
+/// Confirmación chica de «Agregado al carrito» bajo la compra de la ficha. El
+/// renglón siempre ocupa su lugar (vacío cuando no hay aviso) para que la
+/// ficha no cambie de tamaño al agregar; el carrito se abre desde el ícono de
+/// arriba, sin cerrar la ficha.
 #[component]
 pub fn AddedNotice(notice: RwSignal<Option<String>>, cart: Cart) -> impl IntoView {
-    let open_product = use_context::<crate::OpenProduct>();
-    let close = move || {
-        notice.set(None);
-        if let Some(crate::OpenProduct(open)) = open_product {
-            open.set(None);
-        }
-    };
-    // En el celular la ficha es una hoja con desplazamiento: el aviso puede
-    // quedar debajo del borde, así que se trae a la vista al aparecer.
-    let el = NodeRef::<leptos::html::Div>::new();
+    let _ = cart;
     Effect::new(move |_| {
-        if let Some(el) = el.get() {
-            let opts = web_sys::ScrollIntoViewOptions::new();
-            opts.set_block(web_sys::ScrollLogicalPosition::Nearest);
-            el.scroll_into_view_with_scroll_into_view_options(&opts);
+        if notice.get().is_some() {
+            set_timeout(
+                move || _ = notice.try_set(None),
+                std::time::Duration::from_millis(2500),
+            );
         }
     });
-    move || {
-        notice.get().map(|text| view! {
-        <div class="mk-added" node_ref=el>
-            <p class="flex items-center gap-2 font-semibold">
-                <span class="mk-added-check" aria-hidden="true">{check_icon()}</span>{text}
-            </p>
-            <div class="mt-2.5 flex flex-wrap gap-2">
-                <button type="button" class="btn btn-primary mk-btn flex-1 basis-40 whitespace-nowrap" aria-haspopup="dialog"
-                    on:click=move |_| { close(); cart.open.set(true); }>"Ver carrito y comprar"</button>
-                <button type="button" class="btn btn-outline btn-primary mk-btn flex-1 basis-40 whitespace-nowrap"
-                    on:click=move |_| close()>"Seguir comprando"</button>
-            </div>
+    view! {
+        <div class="mk-fd-added" role="status" aria-live="polite">
+            {move || notice.get().map(|text| view! { <span class="mk-added-check" aria-hidden="true">{check_icon()}</span>{text} })}
         </div>
-    })
     }
 }
 
