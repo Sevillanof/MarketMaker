@@ -1704,4 +1704,5 @@ fn FichaCartButton(cart: Cart, toast: RwSignal<Option<String>>) -> impl IntoView
             </span>
         </span>
     }
+    .into_any()
 }
