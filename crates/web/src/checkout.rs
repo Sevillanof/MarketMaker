@@ -812,7 +812,7 @@ pub fn CheckoutPage() -> impl IntoView {
     let info = Resource::new(|| (), |_| load_checkout());
     view! {
         <leptos_meta::Title text="Finalizar compra"/>
-        <Suspense fallback=|| view! { <ui::PageSkeleton/> }>
+        <Suspense fallback=|| view! { <ui::CheckoutSkeleton/> }>
             {move || Suspend::new(async move {
                 match (page.await, info.await) {
                     (Ok(view), Ok(info)) => view! { <Checkout view info/> }.into_any(),
@@ -890,7 +890,7 @@ fn ship_cents(f: Fields, d: &DeliverySettings, subtotal: i64) -> i64 {
 /// Cómo se muestra el costo del envío elegido.
 fn ship_text(f: Fields, d: &DeliverySettings, subtotal: i64) -> String {
     if f.reached.get() < 2 {
-        return "Se elige en el paso 2".to_string();
+        return "Se calcula al continuar".to_string();
     }
     match f.delivery.get() {
         Delivery::Pickup => "Gratis".to_string(),
@@ -1328,50 +1328,29 @@ fn Checkout(view: PageView, info: CheckoutInfo) -> impl IntoView {
             })
     };
     let empty = Memo::new(move |_| cart.count() == 0);
-    let data_line = move || {
-        [f.name.get(), f.phone.get(), f.email.get()]
-            .into_iter()
-            .filter(|s| !s.trim().is_empty())
-            .collect::<Vec<_>>()
-            .join(" · ")
-    };
     let branches = RwSignal::new(Vec::<AndreaniBranch>::new());
-    // Si dejó una nota, el resumen del paso lo dice: así sabe que se guardó.
-    let with_note = move |line: String| {
-        if f.notes.with(|n| n.trim().is_empty()) {
-            line
+    let total = move || {
+        let sub = cart.total_cents();
+        d.with_value(|d| sub - coupon_cents(f, sub) - discount_cents(f, sub) + ship_cents(f, d, sub))
+    };
+    let go_back = move |_| {
+        let n = step.get_untracked();
+        if n > 1 {
+            step.set(n - 1);
+            focus_id(format!("step-{}", n - 1));
         } else {
-            format!("{line} · Con nota para la tienda")
+            cart.open.set(true);
         }
     };
-    let delivery_line = move || match f.delivery.get() {
-        Delivery::Andreani(s) if s.needs_branch() => {
-            let b = f.branch.get();
-            let name = branches.with(|v| {
-                v.iter()
-                    .find(|x| x.code == b)
-                    .map(|x| x.name.clone())
-                    .unwrap_or_default()
-            });
-            format!("{} · {name}", s.label())
+    let go_on = move || {
+        let n = step.get_untracked();
+        if n < 3 {
+            next(n);
+        } else {
+            submit();
         }
-        Delivery::Andreani(s) => format!(
-            "{} · {}",
-            s.label(),
-            domain::ship_address(f.address.get().trim(), f.city.get().trim(), "")
-        ),
-        Delivery::Shipping => format!(
-            "Envío · {}",
-            domain::ship_address(f.address.get().trim(), f.city.get().trim(), "")
-        ),
-        Delivery::Pickup => d.with_value(|d| {
-            if d.pickup_address.is_empty() {
-                "Retiro en el local".to_string()
-            } else {
-                format!("Retiro · {}", d.pickup_address)
-            }
-        }),
     };
+    let titles = ["Tus datos", "Entrega", "Pago"];
 
     view! {
         <StoreFrame view>
@@ -1381,7 +1360,7 @@ fn Checkout(view: PageView, info: CheckoutInfo) -> impl IntoView {
             // Si algo del carrito cambió desde su última visita, se entera acá.
             <widgets::cart::CartChanges cart in_drawer=false/>
             {move || if !cart.ready.get() {
-                view! { <ui::Skeleton class="h-96 w-full"/> }.into_any()
+                view! { <ui::CheckoutSkeleton/> }.into_any()
             } else if methods.with_value(|m| m.is_empty()) {
                 view! {
                     <div class="card bg-base-100 shadow-sm"><div class="card-body items-center gap-3 py-16 text-center">
@@ -1401,145 +1380,143 @@ fn Checkout(view: PageView, info: CheckoutInfo) -> impl IntoView {
                 }.into_any()
             } else {
                 view! {
-                    <form class="grid items-start gap-5 lg:grid-cols-[1fr_360px]" novalidate
-                        on:submit=move |ev| { ev.prevent_default(); submit(); }>
-                        <div class="flex min-w-0 flex-col gap-3">
-                            <h1 class="mk-h px-1 text-2xl font-bold">"Finalizar compra"</h1>
+                    <div class="mk-co-back">
+                    <form class="mk-co" novalidate role="group" aria-labelledby="co-title"
+                        on:submit=move |ev| { ev.prevent_default(); go_on(); }>
+                        <header class="mk-co-head">
+                            <h1 id="co-title" class="mk-h">"Finalizar compra"</h1>
+                            <a href="/" class="mk-fd-close" aria-label="Cerrar y volver a la tienda">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                            </a>
+                        </header>
+                        <ol class="mk-co-steps" aria-label="Pasos de la compra">
+                            {titles.into_iter().enumerate().map(|(i, title)| {
+                                let n = i as u8 + 1;
+                                view! {
+                                    <li class="mk-co-st" class:is-on=move || step.get() == n class:is-done=move || { step.get() > n }>
+                                        <button type="button" disabled=move || step.get() <= n
+                                            aria-current=move || (step.get() == n).then_some("step")
+                                            on:click=move |_| { step.set(n); focus_id(format!("step-{n}")); }>
+                                            <span class="mk-co-n" aria-hidden="true">{n}</span>
+                                            <span class="mk-co-t">{title}</span>
+                                        </button>
+                                    </li>
+                                }
+                            }).collect_view()}
+                        </ol>
+                        <div class="mk-co-body">
                             <MobileSummary cart f d=d.get_value()/>
-                            <Step n=1 title="Tus datos" step done_line=Signal::derive(data_line)>
-                                <TextField id="name" label="Nombre y apellido" value=f.name errors autocomplete="name" max=domain::NAME_MAX/>
-                                <div class="grid gap-x-4 sm:grid-cols-2">
-                                    <TextField id="phone" label="WhatsApp" value=f.phone errors autocomplete="tel" kind="tel" placeholder="11 5555-1234" max=30/>
-                                    <TextField id="email" label="Email" value=f.email errors autocomplete="email" kind="email" placeholder="nombre@correo.com" max=domain::EMAIL_MAX/>
-                                </div>
-                                <button type="button" class="btn btn-primary mt-3 self-start" on:click=move |_| next(1)>"Seguir"</button>
-                            </Step>
-                            <Step n=2 title="Entrega" step done_line=Signal::derive(move || with_note(delivery_line()))>
-                                {has_andreani.then(|| view! {
-                                    <div class="mb-2 sm:max-w-xs">
-                                        <TextField id="postal_code" label="Código postal" value=f.postal errors autocomplete="postal-code" inputmode="numeric" placeholder="1425" max=10/>
-                                        <p role="status" class="-mt-1 text-sm"
-                                            class:opacity-70=move || f.quote.with(|q| q.as_ref().is_none_or(|q| q.problem.is_none()))>
-                                            {move || if quoting.pending().get() {
-                                                "Calculando el envío…".to_string()
-                                            } else if let Some(p) = f.quote.with(|q| q.as_ref().and_then(|q| q.problem.clone())) {
-                                                p
-                                            } else if f.quote.with(Option::is_none) {
-                                                "Escribilo para ver las opciones de envío.".to_string()
-                                            } else {
-                                                String::new()
-                                            }}
-                                        </p>
-                                    </div>
-                                })}
-                                <DeliveryChoice f d=d.get_value() errors/>
-                                {move || (f.delivery.get() == Delivery::Andreani(AndreaniService::Branch)).then(|| view! {
-                                    <BranchPicker f errors branches/>
-                                })}
-                                {move || f.delivery.get().needs_address().then(|| view! {
-                                    <div class="mt-1 grid gap-x-4 sm:grid-cols-[2fr_1fr]">
-                                        <TextField id="address" label="Dirección" value=f.address errors autocomplete="street-address" placeholder="Calle, número, piso y depto." max=domain::ADDRESS_MAX/>
-                                        <TextField id="city" label="Localidad" value=f.city errors autocomplete="address-level2" placeholder="CABA" max=domain::CITY_MAX/>
-                                    </div>
-                                    // Con envío propio: la provincia y, si no se pidió
-                                    // arriba para Andreani, el código postal.
-                                    {(f.delivery.get() == Delivery::Shipping).then(|| view! {
-                                        <div class="grid gap-x-4 sm:grid-cols-[2fr_1fr]">
-                                            <ProvinceField f errors/>
-                                            {(!has_andreani).then(|| view! {
-                                                <TextField id="postal_code" label="Código postal" value=f.postal errors autocomplete="postal-code" inputmode="numeric" placeholder="1425" max=10/>
-                                            })}
+                            <Summary cart f d=d.get_value()/>
+                            <section class="mk-co-main">
+                                {move || match step.get() {
+                                    1 => view! {
+                                        <h2 id="step-1" tabindex="-1" class="mk-co-h mk-h">"Tus datos"</h2>
+                                        <p class="mk-co-sub">"Comprá sin crear una cuenta."</p>
+                                        <TextField id="name" label="Nombre y apellido" value=f.name errors autocomplete="name" max=domain::NAME_MAX/>
+                                        <div class="grid gap-x-4 sm:grid-cols-2">
+                                            <TextField id="phone" label="WhatsApp" value=f.phone errors autocomplete="tel" kind="tel" placeholder="11 5555-1234" max=30/>
+                                            <TextField id="email" label="Email" value=f.email errors autocomplete="email" kind="email" placeholder="nombre@correo.com" max=domain::EMAIL_MAX/>
                                         </div>
-                                    })}
-                                })}
-                                {move || f.delivery.get().andreani().is_some().then(|| view! {
-                                    <div class="sm:max-w-xs">
-                                        <TextField id="dni" label="DNI de quien recibe" value=f.dni errors inputmode="numeric" placeholder="30123456" max=12/>
-                                        <p class="-mt-1 text-sm text-base-content/70">"Andreani lo pide para entregar el paquete."</p>
-                                    </div>
-                                })}
-                                <Note f/>
-                                <button type="button" class="btn btn-primary mt-4 self-start" on:click=move |_| next(2)>"Seguir al pago"</button>
-                            </Step>
-                            <Step n=3 title="Pago" step done_line=Signal::derive(String::new)>
-                                <PayChoice f methods=methods.get_value() errors/>
-                                // En el celular el resumen va plegado arriba: el
-                                // cupón se pide acá, a la vista.
-                                <div class="mt-1 lg:hidden"><CouponBox cart f id="f-coupon-m"/></div>
-                                {move || problem.get().map(|m| view! {
-                                    <p role="alert" class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-error">
-                                        <span>{m}</span>
-                                        {(!gone.with(Vec::is_empty)).then(|| view! {
-                                            <button type="button" class="btn btn-sm btn-outline btn-error"
-                                                on:click=move |_| {
-                                                    for line in gone.get_untracked() {
-                                                        cart.remove(&line);
-                                                    }
-                                                    gone.set(Vec::new());
-                                                    problem.set(None);
-                                                }>
-                                                {move || if gone.with(Vec::len) == 1 { "Quitarlo y seguir" } else { "Quitarlos y seguir" }}
-                                            </button>
+                                        {(!has_buyer).then(|| view! {
+                                            <a class="mk-co-link" href="/mi-cuenta/entrar">"Ya tengo cuenta · Ingresar"</a>
                                         })}
-                                    </p>
-                                })}
-                                <PayButton f busy=Signal::derive(busy)/>
-                            </Step>
+                                    }.into_any(),
+                                    2 => view! {
+                                        <h2 id="step-2" tabindex="-1" class="mk-co-h mk-h">"¿Cómo querés recibirlo?"</h2>
+                                        <p class="mk-co-sub">"Las opciones disponibles dependen de la tienda y tu ubicación."</p>
+                                        {has_andreani.then(|| view! {
+                                            <div class="mb-2 sm:max-w-xs">
+                                                <TextField id="postal_code" label="Código postal" value=f.postal errors autocomplete="postal-code" inputmode="numeric" placeholder="1425" max=10/>
+                                                <p role="status" class="-mt-1 text-sm"
+                                                    class:opacity-70=move || f.quote.with(|q| q.as_ref().is_none_or(|q| q.problem.is_none()))>
+                                                    {move || if quoting.pending().get() {
+                                                        "Calculando el envío…".to_string()
+                                                    } else if let Some(p) = f.quote.with(|q| q.as_ref().and_then(|q| q.problem.clone())) {
+                                                        p
+                                                    } else if f.quote.with(Option::is_none) {
+                                                        "Escribilo para ver las opciones de envío.".to_string()
+                                                    } else {
+                                                        String::new()
+                                                    }}
+                                                </p>
+                                            </div>
+                                        })}
+                                        <DeliveryChoice f d=d.get_value() errors/>
+                                        {move || (f.delivery.get() == Delivery::Andreani(AndreaniService::Branch)).then(|| view! {
+                                            <BranchPicker f errors branches/>
+                                        })}
+                                        {move || f.delivery.get().needs_address().then(|| view! {
+                                            <div class="mt-1 grid gap-x-4 sm:grid-cols-[2fr_1fr]">
+                                                <TextField id="address" label="Dirección" value=f.address errors autocomplete="street-address" placeholder="Calle, número, piso y depto." max=domain::ADDRESS_MAX/>
+                                                <TextField id="city" label="Localidad" value=f.city errors autocomplete="address-level2" placeholder="CABA" max=domain::CITY_MAX/>
+                                            </div>
+                                            // Con envío propio: la provincia y, si no se pidió
+                                            // arriba para Andreani, el código postal.
+                                            {(f.delivery.get() == Delivery::Shipping).then(|| view! {
+                                                <div class="grid gap-x-4 sm:grid-cols-[2fr_1fr]">
+                                                    <ProvinceField f errors/>
+                                                    {(!has_andreani).then(|| view! {
+                                                        <TextField id="postal_code" label="Código postal" value=f.postal errors autocomplete="postal-code" inputmode="numeric" placeholder="1425" max=10/>
+                                                    })}
+                                                </div>
+                                            })}
+                                        })}
+                                        {move || f.delivery.get().andreani().is_some().then(|| view! {
+                                            <div class="sm:max-w-xs">
+                                                <TextField id="dni" label="DNI de quien recibe" value=f.dni errors inputmode="numeric" placeholder="30123456" max=12/>
+                                                <p class="-mt-1 text-sm text-base-content/70">"Andreani lo pide para entregar el paquete."</p>
+                                            </div>
+                                        })}
+                                        <Note f/>
+                                    }.into_any(),
+                                    _ => view! {
+                                        <h2 id="step-3" tabindex="-1" class="mk-co-h mk-h">"Elegí cómo pagar"</h2>
+                                        <PayChoice f methods=methods.get_value() errors/>
+                                        <CouponBox cart f id="f-coupon"/>
+                                        {move || problem.get().map(|m| view! {
+                                            <p role="alert" class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-error">
+                                                <span>{m}</span>
+                                                {(!gone.with(Vec::is_empty)).then(|| view! {
+                                                    <button type="button" class="btn btn-sm btn-outline btn-error"
+                                                        on:click=move |_| {
+                                                            for line in gone.get_untracked() {
+                                                                cart.remove(&line);
+                                                            }
+                                                            gone.set(Vec::new());
+                                                            problem.set(None);
+                                                        }>
+                                                        {move || if gone.with(Vec::len) == 1 { "Quitarlo y seguir" } else { "Quitarlos y seguir" }}
+                                                    </button>
+                                                })}
+                                            </p>
+                                        })}
+                                    }.into_any(),
+                                }}
+                            </section>
                         </div>
-                        <Summary cart f d=d.get_value()/>
+                        <footer class="mk-co-foot">
+                            <button type="button" class="btn mk-co-btn" on:click=go_back>
+                                {move || if step.get() == 1 { "← Volver al carrito" } else { "← Volver" }}
+                            </button>
+                            <button type="submit" class="btn btn-primary mk-co-btn" disabled=busy>
+                                {move || {
+                                    use domain::PayMethod as P;
+                                    match (step.get(), busy(), f.pay.get()) {
+                                        (1, ..) => "Seguir a la entrega →".to_string(),
+                                        (2, ..) => "Seguir al pago →".to_string(),
+                                        (_, true, P::MercadoPago) => "Abriendo Mercado Pago…".to_string(),
+                                        (_, true, _) => "Enviando…".to_string(),
+                                        (_, false, P::MercadoPago) => format!("Ir a Mercado Pago · {}", format_price(total())),
+                                        (_, false, _) => format!("Confirmar pedido · {}", format_price(total())),
+                                    }
+                                }}
+                            </button>
+                        </footer>
                     </form>
+                    </div>
                 }.into_any()
             }}
         </StoreFrame>
-    }
-}
-
-/// Un paso de la compra: abierto, hecho (una línea y "Cambiar") o todavía no.
-#[component]
-fn Step(
-    n: u8,
-    title: &'static str,
-    step: RwSignal<u8>,
-    done_line: Signal<String>,
-    children: ChildrenFn,
-) -> impl IntoView {
-    let children = StoredValue::new(children);
-    let open = move || step.get() == n;
-    let done = move || step.get() > n;
-    let later = move || step.get() < n;
-    view! {
-        <section class="rounded-box border bg-base-100 shadow-sm"
-            class:border-base-200=move || !open()
-            class:border-primary=open
-            aria-labelledby=format!("step-{n}")>
-            <div class="flex items-center gap-3 px-5 py-4">
-                {move || if done() {
-                    view! {
-                        <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-success text-success-content" aria-hidden="true">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
-                        </span>
-                    }.into_any()
-                } else {
-                    view! {
-                        <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold" aria-hidden="true"
-                            class:bg-primary=open class:text-primary-content=open
-                            class:bg-base-200=move || !open() class:text-base-content=move || !open()>{n}</span>
-                    }.into_any()
-                }}
-                <div class="min-w-0 flex-1">
-                    <h2 id=format!("step-{n}") tabindex="-1" class="mk-h text-lg font-bold outline-none"
-                        class:opacity-60=later>
-                        {title}
-                    </h2>
-                    {move || done().then(|| view! { <p class="line-clamp-2 text-sm break-words text-base-content/70">{done_line.get()}</p> })}
-                </div>
-                {move || done().then(|| view! {
-                    <button type="button" class="btn btn-ghost btn-sm text-primary" aria-label=format!("Cambiar: {title}")
-                        on:click=move |_| { step.set(n); focus_id(format!("step-{n}")); }>"Cambiar"</button>
-                })}
-            </div>
-            {move || open().then(|| view! { <div class="flex flex-col px-5 pb-5 sm:pl-15">{children.with_value(|c| c())}</div> })}
-        </section>
     }
 }
 
@@ -1751,30 +1728,36 @@ fn DeliveryChoice(
     // El aviso que la tienda escribió en Entregas, debajo del envío propio.
     let note = StoredValue::new(d.shipping_note.trim().to_string());
     view! {
-        <div role="radiogroup" aria-label="Cómo lo recibís" class="grid gap-2 sm:grid-cols-2">
+        <div role="radiogroup" aria-label="Cómo lo recibís" class="mk-co-opts">
             {move || options().into_iter().enumerate().map(|(i, (kind, detail))| {
-                let free = detail.starts_with("Gratis");
+                // El precio va a la derecha; lo demás, debajo del título.
+                let (price, rest) = match detail.split_once(" · ") {
+                    Some((p, r)) => (p.to_string(), r.to_string()),
+                    None => (detail.clone(), String::new()),
+                };
+                let free = price.starts_with("Gratis");
                 view! {
-                    <label class="flex cursor-pointer items-center gap-3 rounded-box border border-base-300 px-4 py-3 has-checked:border-primary has-checked:bg-primary/8 has-checked:outline has-checked:outline-primary">
-                        <input type="radio" name="delivery" class="radio radio-primary radio-sm" id=format!("f-delivery-{i}")
+                    <label class="mk-co-opt">
+                        <input type="radio" name="delivery" class="radio radio-sm" id=format!("f-delivery-{i}")
                             prop:checked=move || f.delivery.get() == kind
                             on:change=move |_| {
                                 f.delivery.set(kind);
                                 errors.update(|e| e.retain(|e| e.field != "delivery"));
                             }/>
-                        <span class="min-w-0 flex-1">
+                        <span class="mk-co-opt-txt">
                             // Con Andreani al lado, «Envío a domicilio» se confundiría con
                             // «Andreani a domicilio»: el propio dice de quién es.
-                            <span class="block font-semibold">{move || if kind == Delivery::Shipping && f.quote.with(|q| q.as_ref().is_some_and(|q| !q.rates.is_empty())) { "Envío de la tienda" } else { kind.label() }}</span>
-                            <span class="block truncate text-sm" class:text-success=free class:text-base-content=move || !free class:opacity-70=!free>{detail}</span>
+                            <strong>{move || if kind == Delivery::Shipping && f.quote.with(|q| q.as_ref().is_some_and(|q| !q.rates.is_empty())) { "Envío de la tienda" } else { kind.label() }}</strong>
+                            {(!rest.is_empty()).then(|| view! { <span class="mk-co-opt-sub">{rest}</span> })}
                             {(kind == Delivery::Shipping && note.with_value(|n| !n.is_empty())).then(|| view! {
-                                <span class="block text-sm text-base-content/70">{note.get_value()}</span>
+                                <span class="mk-co-opt-sub">{note.get_value()}</span>
                             })}
                         </span>
+                        <span class="mk-co-opt-price" class:is-free=free>{price}</span>
                     </label>
                 }
             }).collect_view()}
-            {move || error().map(|m| view! { <p class="text-sm text-error sm:col-span-2">{m}</p> })}
+            {move || error().map(|m| view! { <p class="text-sm text-error">{m}</p> })}
         </div>
     }
 }
@@ -1855,33 +1838,6 @@ fn BranchPicker(
     }
 }
 
-/// Ícono de cada forma de pago.
-fn pay_icon(kind: domain::PayMethod) -> impl IntoView {
-    use domain::PayMethod as P;
-    let (bg, path, width) = match kind {
-        P::MercadoPago => (
-            "rounded-full bg-[#009ee3] text-white",
-            "M4 13c2.5 2 5 2 8 0s5.5-2 8 0",
-            "2.6",
-        ),
-        P::Transfer => (
-            "rounded-field bg-base-200",
-            "M3 10h18M5 10v8m4-8v8m6-8v8m4-8v8M3 21h18M12 3l9 5H3z",
-            "2",
-        ),
-        P::Coordinate => (
-            "rounded-field bg-base-200",
-            "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z",
-            "2",
-        ),
-    };
-    view! {
-        <span class=format!("grid h-9 w-9 shrink-0 place-items-center {bg}") aria-hidden="true">
-            <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=width stroke-linecap="round" stroke-linejoin="round"><path d=path/></svg>
-        </span>
-    }
-}
-
 /// Cómo paga: las formas que ofrece la tienda, una fila cada una.
 #[component]
 fn PayChoice(
@@ -1892,35 +1848,31 @@ fn PayChoice(
     use domain::PayMethod as P;
     let error = move || error_for(errors, "pay");
     view! {
-        <div role="radiogroup" aria-label="Cómo pagás" class="divide-y divide-base-200 overflow-hidden rounded-box border border-base-300">
+        <div role="radiogroup" aria-label="Cómo pagás" class="mk-co-opts">
             {methods.into_iter().enumerate().map(|(i, kind)| {
                 let (title, detail) = match kind {
-                    P::MercadoPago => ("Mercado Pago", "Tarjeta, débito o dinero en cuenta"),
-                    P::Transfer => ("Transferencia", "Te pasamos el alias al confirmar"),
-                    P::Coordinate => ("Acordar con la tienda", ""),
+                    P::MercadoPago => ("Mercado Pago", "Continuás en Mercado Pago."),
+                    P::Transfer => ("Transferencia", "Recibís los datos al confirmar."),
+                    P::Coordinate => ("Coordinar con la tienda", ""),
                 };
                 // "Efectivo al retirar" solo si lo retira en el local.
                 let detail = move || match kind {
-                    P::Coordinate if f.delivery.get() == Delivery::Pickup => "Por ejemplo, efectivo al retirar",
-                    P::Coordinate => "La tienda te escribe para acordar cómo pagás",
+                    P::Coordinate if f.delivery.get() == Delivery::Pickup => "Por ejemplo, efectivo al retirar.",
+                    P::Coordinate => "La tienda se comunica para acordar el pago.",
                     _ => detail,
                 };
-                let off = (kind == P::Transfer && f.transfer_off > 0)
-                    .then(|| view! { <span class="badge badge-success badge-soft badge-sm shrink-0">{format!("{} % de descuento", f.transfer_off)}</span> });
                 view! {
-                    <label class="flex cursor-pointer items-center gap-3 px-4 py-3 has-checked:bg-primary/8">
-                        <input type="radio" name="pay" class="radio radio-primary radio-sm" id=format!("f-pay-{i}")
+                    <label class="mk-co-opt">
+                        <input type="radio" name="pay" class="radio radio-sm" id=format!("f-pay-{i}")
                             prop:checked=move || f.pay.get() == kind
                             on:change=move |_| {
                                 f.pay.set(kind);
                                 errors.update(|e| e.retain(|e| e.field != "pay"));
                             }/>
-                        {pay_icon(kind)}
-                        <span class="min-w-0 flex-1">
-                            <span class="block font-semibold">{title}</span>
-                            <span class="block text-sm text-base-content/70">{detail}</span>
+                        <span class="mk-co-opt-txt">
+                            <strong>{title}</strong>
+                            <span class="mk-co-opt-sub">{detail}</span>
                         </span>
-                        {off}
                     </label>
                 }
             }).collect_view()}
@@ -1929,53 +1881,25 @@ fn PayChoice(
     }
 }
 
-/// El botón final, con lo que pasa después según cómo paga.
-#[component]
-fn PayButton(f: Fields, busy: Signal<bool>) -> impl IntoView {
-    use domain::PayMethod as P;
-    let mp = move || f.pay.get() == P::MercadoPago;
-    view! {
-        <button type="submit" disabled=busy
-            class=move || if mp() {
-                "btn btn-lg btn-block mt-4 border-0 bg-[#009ee3] text-white hover:bg-[#008ac6]"
-            } else {
-                "btn btn-lg btn-block mt-4 btn-primary"
-            }>
-            {move || match (busy.get(), f.pay.get()) {
-                (true, P::MercadoPago) => "Abriendo Mercado Pago…".to_string(),
-                (true, _) => "Enviando…".to_string(),
-                (false, P::MercadoPago) => "Pagar con Mercado Pago".to_string(),
-                (false, _) => "Confirmar pedido".to_string(),
-            }}
-        </button>
-        <p class="mt-2 text-center text-xs text-base-content/70">
-            {move || match f.pay.get() {
-                P::MercadoPago => "Te llevamos a Mercado Pago para pagar.",
-                P::Transfer => "Al confirmar te mostramos adónde transferir.",
-                P::Coordinate => "La tienda te escribe por WhatsApp para acordar el pago.",
-            }}
-        </p>
-    }
-}
-
 /// Los productos del carrito, uno por fila.
 #[component]
 fn OrderLines(cart: Cart) -> impl IntoView {
     view! {
-        <ul>
+        <ul class="mk-co-lines">
             {move || cart.items().into_iter().filter(|i| i.product.in_stock).map(|i| {
                 let line = i.product.price_cents * i64::from(i.qty);
+                let (_, c, z) = domain::parse_line_id(&i.product.id);
+                let variant = domain::variant_label(c, z);
+                let unidades = if i.qty == 1 { "1 unidad".to_string() } else { format!("{} unidades", i.qty) };
+                let sub = if variant.is_empty() { unidades } else { format!("{variant} · {unidades}") };
                 view! {
-                    <li class="flex items-center gap-3 border-b border-base-200 py-3">
-                        <div class="h-12 w-12 shrink-0 overflow-hidden rounded-field"><Image src=i.product.image_url.clone() alt=""/></div>
-                        <div class="min-w-0 flex-1">
-                            {
-                                let (_, c, z) = domain::parse_line_id(&i.product.id);
-                                view! { <widgets::ItemName name=i.product.name.clone() color=c.to_string() size=z.to_string()/> }
-                            }
-                            <p class="text-xs text-base-content/70">{format!("{} × {}", i.qty, format_price(i.product.price_cents))}</p>
+                    <li class="mk-co-line">
+                        <div class="mk-co-thumb"><Image src=i.product.image_url.clone() alt=""/></div>
+                        <div class="mk-co-line-txt">
+                            <strong>{i.product.name.clone()}</strong>
+                            <span>{sub}</span>
+                            <b>{format_price(line)}</b>
                         </div>
-                        <span class="text-sm font-semibold tabular-nums">{format_price(line)}</span>
                     </li>
                 }
             }).collect_view()}
@@ -2024,8 +1948,9 @@ fn CouponBox(cart: Cart, f: Fields, id: &'static str) -> impl IntoView {
     let err_id = format!("{id}-msg");
     let err_id2 = err_id.clone();
     view! {
-        <div class="mt-3">
-            <label for=id class="text-sm text-base-content/75">"¿Tenés un cupón?"</label>
+        <details class="mk-co-coupon" open=move || applied() || note().is_some()>
+            <summary>"¿Tenés un cupón?"</summary>
+            <label for=id class="sr-only">"Código del cupón"</label>
             <div class="mt-1.5 flex gap-2">
                 <input id=id type="text" name="coupon" class="input input-sm h-10 min-w-0 flex-1 uppercase placeholder:normal-case"
                     autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30"
@@ -2067,7 +1992,7 @@ fn CouponBox(cart: Cart, f: Fields, id: &'static str) -> impl IntoView {
                     (None, None) => ().into_any(),
                 }}
             </p>
-        </div>
+        </details>
     }
 }
 
@@ -2077,28 +2002,26 @@ fn Totals(
     cart: Cart,
     f: Fields,
     d: DeliverySettings,
-    /// El campo del cupón arriba de los totales (en el celular va en el pago).
-    #[prop(optional)]
-    coupon_id: Option<&'static str>,
 ) -> impl IntoView {
     let d = StoredValue::new(d);
     let subtotal = move || cart.total_cents();
     let shipping = move || d.with_value(|d| ship_cents(f, d, subtotal()));
     let shipping_text = move || d.with_value(|d| ship_text(f, d, subtotal()));
     view! {
-        {coupon_id.map(|id| view! { <CouponBox cart f id/> })}
-        <div class="mt-3 flex justify-between text-sm text-base-content/75"><span>"Subtotal"</span><span class="tabular-nums">{move || format_price(subtotal())}</span></div>
-        {move || (coupon_cents(f, subtotal()) > 0).then(|| view! {
-            <div class="mt-1 flex justify-between gap-3 text-sm text-success"><span class="min-w-0">{move || format!("Cupón {}", f.coupon.with(|c| c.as_ref().map(|c| c.code.clone()).unwrap_or_default()))}</span><span class="shrink-0 whitespace-nowrap tabular-nums">{move || format!("−{}", format_price(coupon_cents(f, subtotal())))}</span></div>
-        })}
-        {move || (discount_cents(f, subtotal()) > 0).then(|| view! {
-            <div class="mt-1 flex justify-between gap-3 text-sm text-success"><span class="min-w-0">{format!("Descuento por transferencia ({} %)", f.transfer_off)}</span><span class="shrink-0 whitespace-nowrap tabular-nums">{move || format!("−{}", format_price(discount_cents(f, subtotal())))}</span></div>
-        })}
-        <div class="mt-1 flex justify-between text-sm text-base-content/75"><span>"Envío"</span><span>{shipping_text}</span></div>
-        {move || d.with_value(|d| d.min_order_cents).filter(|m| subtotal() < *m).map(|m| view! {
-            <p role="alert" class="mt-3 text-sm text-error">{format!("Pedido mínimo: {}. Agregá {} más.", format_price(m), format_price(domain::missing_cents(m, subtotal())))}</p>
-        })}
-        <div class="mt-3 flex justify-between text-lg font-bold"><span>"Total"</span><span class="tabular-nums">{move || format_price(subtotal() - coupon_cents(f, subtotal()) - discount_cents(f, subtotal()) + shipping())}</span></div>
+        <div class="mk-co-tot">
+            <div><span>"Subtotal"</span><span>{move || format_price(subtotal())}</span></div>
+            {move || (coupon_cents(f, subtotal()) > 0).then(|| view! {
+                <div class="is-off"><span>{move || format!("Cupón {}", f.coupon.with(|c| c.as_ref().map(|c| c.code.clone()).unwrap_or_default()))}</span><span>{move || format!("−{}", format_price(coupon_cents(f, subtotal())))}</span></div>
+            })}
+            {move || (discount_cents(f, subtotal()) > 0).then(|| view! {
+                <div class="is-off"><span>{format!("Descuento por transferencia ({} %)", f.transfer_off)}</span><span>{move || format!("−{}", format_price(discount_cents(f, subtotal())))}</span></div>
+            })}
+            <div><span>"Envío"</span><span>{shipping_text}</span></div>
+            {move || d.with_value(|d| d.min_order_cents).filter(|m| subtotal() < *m).map(|m| view! {
+                <p role="alert" class="mk-co-min">{format!("Pedido mínimo: {}. Agregá {} más.", format_price(m), format_price(domain::missing_cents(m, subtotal())))}</p>
+            })}
+            <div class="mk-co-total"><span>{move || if f.reached.get() < 2 { "Total estimado" } else { "Total" }}</span><span>{move || format_price(subtotal() - coupon_cents(f, subtotal()) - discount_cents(f, subtotal()) + shipping())}</span></div>
+        </div>
     }
 }
 
@@ -2111,31 +2034,31 @@ fn MobileSummary(cart: Cart, f: Fields, d: DeliverySettings) -> impl IntoView {
         sub - coupon_cents(f, sub) - discount_cents(f, sub) + ship_cents(f, &d2, sub)
     };
     view! {
-        <details class="group rounded-box bg-base-100 shadow-sm lg:hidden">
-            <summary class="flex cursor-pointer list-none items-center gap-2 px-5 py-3 text-sm [&::-webkit-details-marker]:hidden">
+        <details class="mk-co-msum">
+            <summary>
                 <span>{move || { let n = cart.count(); format!("Tu pedido · {n} {}", if n == 1 { "producto" } else { "productos" }) }}</span>
-                <span class="ml-auto font-bold tabular-nums">{move || format_price(total())}</span>
-                <svg class="h-4 w-4 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                <span class="mk-co-msum-total">{move || format_price(total())}</span>
+                <svg class="mk-co-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
             </summary>
-            <div class="px-5 pb-4">
+            <div class="mk-co-msum-in">
                 <OrderLines cart/>
-                <button type="button" class="link link-hover mt-2 inline-block text-sm text-base-content/70" on:click=move |_| cart.open.set(true)>"Cambiar productos"</button>
                 <Totals cart f d/>
             </div>
         </details>
     }
 }
 
-/// "Tu pedido" a la derecha (en compu): productos, envío y total.
+/// "Tu pedido" a la izquierda (en compu): productos, envío y total.
 #[component]
 fn Summary(cart: Cart, f: Fields, d: DeliverySettings) -> impl IntoView {
     view! {
-        <aside class="card hidden bg-base-100 shadow-sm lg:sticky lg:top-4 lg:block lg:mt-11"><div class="card-body gap-0 p-6">
-            <h2 class="mk-h mb-1 text-lg font-bold">"Tu pedido"</h2>
-            <OrderLines cart/>
-            <button type="button" class="link link-hover mt-2 self-start text-sm text-base-content/70" on:click=move |_| cart.open.set(true)>"Cambiar productos"</button>
-            <Totals cart f d coupon_id="f-coupon"/>
-        </div></aside>
+        <aside class="mk-co-sum" aria-label="Tu pedido">
+            <h2 class="mk-co-sum-h">"Tu pedido"</h2>
+            <div class="mk-co-sum-scroll">
+                <OrderLines cart/>
+            </div>
+            <Totals cart f d/>
+        </aside>
     }
 }
 
