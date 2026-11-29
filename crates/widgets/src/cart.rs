@@ -963,11 +963,13 @@ pub fn CartDrawer(#[prop(optional)] in_checkout: bool) -> impl IntoView {
             }
         >
             <div class="flex h-full flex-col">
-                <header class="flex items-center gap-2 border-b border-base-300 px-6 py-5">
-                    <h2 id="mk-cart-title" class="mk-h text-lg font-bold">"Tu carrito"</h2>
-                    <span class="text-sm text-base-content/70">{move || products_label(cart.count())}</span>
-                    <button type="button" class="btn btn-sm btn-circle btn-ghost ml-auto" aria-label="Cerrar" on:click=move |_| close()>
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                <header class="mk-cd-head">
+                    <div>
+                        <h2 id="mk-cart-title" class="mk-h">"Tu carrito"</h2>
+                        <p>{move || products_label(cart.count())}</p>
+                    </div>
+                    <button type="button" class="mk-fd-close" aria-label="Cerrar" on:click=move |_| close()>
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
                     </button>
                 </header>
                 <Show when=move || !empty.get() fallback=move || view! {
@@ -978,21 +980,21 @@ pub fn CartDrawer(#[prop(optional)] in_checkout: bool) -> impl IntoView {
                         <button type="button" class="btn btn-primary mt-2" on:click=move |_| close()>"Seguir comprando"</button>
                     </div>
                 }>
-                    <ul class="flex-1 overflow-y-auto px-6">
+                    <ul class="mk-cd-list">
                         // Con clave: cambiar una cantidad no vuelve a dibujar la
                         // lista, así el foco se queda en el botón.
                         <For each=move || cart.items() key=|i| i.product.id.clone() let:item>
                             <CartRow item cart/>
                         </For>
                     </ul>
-                    <footer class="border-t border-base-300 px-6 pt-5 pb-6">
+                    <footer class="mk-cd-foot">
                         {free_goal.map(|goal| view! { <FreeShippingBar cart goal/> })}
                         <div class="flex justify-between text-sm text-base-content/75"><span>"Subtotal"</span><span>{move || format_price(cart.total_cents())}</span></div>
                         <div class="mt-1 flex justify-between text-sm text-base-content/75"><span>"Envío"</span><span>{shipping_hint()}</span></div>
-                        <div class="mt-3 mb-4 flex justify-between text-lg font-bold"><span>"Total"</span><span>{move || format_price(cart.total_cents())}</span></div>
+                        <div class="mk-cd-total"><span>"Total estimado"</span><span>{move || format_price(cart.total_cents())}</span></div>
                         {if in_checkout {
                             view! {
-                                <button type="button" class="btn btn-primary btn-block btn-lg" on:click=move |_| close()>"Seguir con la compra"</button>
+                                <button type="button" class="btn btn-primary btn-block mk-cd-cta" on:click=move |_| close()>"Seguir con la compra"</button>
                                 <a class="btn btn-link btn-block mt-1" href="/">"Volver a la tienda"</a>
                             }.into_any()
                         } else {
@@ -1002,11 +1004,11 @@ pub fn CartDrawer(#[prop(optional)] in_checkout: bool) -> impl IntoView {
                                         <p role="status" class="mb-3 rounded-box bg-warning/15 px-4 py-3 text-sm">
                                             "Pedido mínimo: " <b>{format_price(m)}</b> ". Agregá " {format_price(domain::missing_cents(m, cart.total_cents()))} " más."
                                         </p>
-                                        <button type="button" class="btn btn-block btn-lg" disabled>"Finalizar compra"</button>
+                                        <button type="button" class="btn btn-block mk-cd-cta" disabled>"Finalizar compra"</button>
                                     }.into_any(),
-                                    None => view! { <a class="btn btn-primary btn-block btn-lg" href="/comprar">"Finalizar compra"</a> }.into_any(),
+                                    None => view! { <a class="btn btn-primary btn-block mk-cd-cta" href="/comprar">"Finalizar compra"</a> }.into_any(),
                                 }}
-                                <button type="button" class="btn btn-link btn-block mt-1" on:click=move |_| close()>"Seguir comprando"</button>
+                                <button type="button" class="btn btn-link btn-block mk-cd-more" on:click=move |_| close()>"Seguir comprando"</button>
                             }.into_any()
                         }}
                     </footer>
@@ -1054,49 +1056,39 @@ fn CartRow(item: CartItem, cart: Cart) -> impl IntoView {
     let id = StoredValue::new(product.id.clone());
     let qty = move || id.with_value(|id| cart.qty_of(id));
     let price = product.price_cents;
-    let unit = move || {
-        if qty() > 1 {
-            format!("{} c/u", format_price(price))
-        } else {
-            format_price(price)
-        }
-    };
     let line_total = move || format_price(price * i64::from(qty()));
     let name = product.name.clone();
     let (_, line_color, line_size) = domain::parse_line_id(&product.id);
     let (line_color, line_size) = (line_color.to_string(), line_size.to_string());
+    let variant = domain::variant_label(&line_color, &line_size);
+    let base = domain::base_name(&product.name, &line_color, &line_size).to_string();
+    let remove = move || id.with_value(|id| cart.remove(id));
+    let remove_label = format!("Quitar {name} del carrito");
     view! {
-        <li class="flex items-start gap-4 border-b border-base-200 py-4">
-            <div class="h-18 w-18 shrink-0 overflow-hidden rounded-box">
+        <li class="mk-cd-row">
+            <div class="mk-cd-thumb">
                 <Image src=product.image_url.clone() alt="" fit=product.fit(&product.image_url)/>
             </div>
-            <div class="min-w-0 flex-1">
-                <div class="flex items-start gap-3">
-                    <div class="min-w-0 flex-1"><ItemName name=product.name.clone() color=line_color size=line_size/></div>
-                    {product.in_stock.then(|| view! {
-                        <p class="mk-line-total shrink-0 font-bold tabular-nums">{line_total}</p>
-                    })}
+            <div class="mk-cd-meta">
+                <div class="mk-cd-title">
+                    <h3 title=base.clone()>{base.clone()}</h3>
+                    <button type="button" class="mk-cd-x" aria-label=remove_label on:click=move |_| remove()>
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
                 </div>
+                {(!variant.is_empty()).then(|| view! { <p class="mk-cd-var">{variant.clone()}</p> })}
                 {if product.in_stock {
                     view! {
-                        <p class="mt-0.5 text-sm text-base-content/70">
-                            {unit}
-                            {product.few_left().map(|t| view! { <span class="ml-2 font-semibold text-warning">{t}</span> })}
-                        </p>
-                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                        {product.few_left().map(|t| view! { <p class="mk-cd-var font-semibold text-warning">{t}</p> })}
+                        <div class="mk-cd-line">
                             <CartQty id name=name.clone() cart/>
-                            <button type="button" class="btn btn-ghost btn-sm gap-1 text-base-content/70"
-                                aria-label=format!("Quitar {name} del carrito")
-                                on:click=move |_| id.with_value(|id| cart.remove(id))>{trash_icon()}"Quitar"</button>
+                            <strong class="mk-line-total tabular-nums">{line_total}</strong>
                         </div>
                     }
                     .into_any()
                 } else {
                     view! {
                         <p class="mt-1"><span class="badge badge-neutral badge-sm">"Agotado"</span>" "<span class="text-xs text-base-content/70">"No se va a cobrar"</span></p>
-                        <button type="button" class="btn btn-ghost btn-sm mt-1 gap-1 text-base-content/70"
-                            aria-label=format!("Quitar {name} del carrito")
-                            on:click=move |_| id.with_value(|id| cart.remove(id))>{trash_icon()}"Quitar"</button>
                     }
                     .into_any()
                 }}
