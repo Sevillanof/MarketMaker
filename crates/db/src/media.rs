@@ -4,9 +4,6 @@ use domain::MediaItem;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-/// Cuántas fotos puede tener un dueño.
-pub const MAX_PER_OWNER: i64 = domain::PHOTOS_MAX_PER_OWNER as i64;
-
 type Row = (Uuid, String, i32, i32, i64, i64, String);
 
 fn from_row((id, name, w, h, b, wb, alt): Row) -> MediaItem {

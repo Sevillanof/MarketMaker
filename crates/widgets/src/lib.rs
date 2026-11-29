@@ -1189,12 +1189,6 @@ pub fn AnnouncementWidget(props: AnnouncementProps, editing: bool) -> impl IntoV
     }
 }
 
-/// Separa segundos en días, horas, minutos y segundos.
-pub fn split_seconds(total: i64) -> [i64; 4] {
-    let t = total.max(0);
-    [t / 86_400, t % 86_400 / 3600, t % 3600 / 60, t % 60]
-}
-
 /// Historia destacada (diseños: lado a lado, panorámica, retrato).
 #[component]
 pub fn CardWidget(props: CardProps, editing: bool) -> impl IntoView {

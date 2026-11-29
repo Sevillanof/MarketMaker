@@ -263,12 +263,6 @@ impl Default for CardOptions {
     }
 }
 
-pub const CARD_STYLE_OPTIONS: &[(&str, &str)] = &[
-    ("", "Clásica"),
-    ("full", "Completa: precios, cuotas y «Agregar al carrito»"),
-    ("clean", "Limpia con «Añadir»"),
-];
-
 /// Las categorías de los productos, para que el comprador filtre las
 /// cuadrículas de la misma página (los cinco bloques de categorías).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -711,12 +705,6 @@ const fn long(max: usize) -> FieldKind {
     FieldKind::LongText { max }
 }
 
-pub const CARD_LAYOUT_OPTIONS: &[(&str, &str)] = &[
-    ("vertical", "Imagen arriba"),
-    ("side", "Imagen al costado"),
-    ("overlay", "Texto sobre la imagen"),
-];
-pub const IMAGE_FIT_OPTIONS: &[(&str, &str)] = &[("cover", "Cubrir"), ("contain", "Ajustar")];
 pub const BENEFIT_ICON_OPTIONS: &[(&str, &str)] = &[
     ("truck", "Envío"),
     ("shield", "Seguridad"),
@@ -801,11 +789,6 @@ pub const NAV_MENU_OPTIONS: &[(&str, &str)] = &[
     ("list", "Lista"),
     ("panel", "Panel ancho con foto"),
     ("columns", "En columnas con título"),
-];
-pub const VARIANT_NAVBAR: &[(&str, &str)] = &[
-    ("a", "Clásico"),
-    ("b", "Flotante sobre la portada"),
-    ("c", "Logo al centro"),
 ];
 pub const NAV_TONE_OPTIONS: &[(&str, &str)] = &[
     ("", "Claro"),
@@ -1011,21 +994,6 @@ pub const VARIANT_PRODUCT_IMAGE: &[(&str, &str)] = &[
     ("d", "Miniaturas al costado"),
     ("e", "Visor que se desliza"),
 ];
-pub const VARIANT_PRODUCT_PRICE: &[(&str, &str)] = &[
-    ("a", "Solo el precio"),
-    ("b", "Con cuotas"),
-    ("c", "Transferencia destacada"),
-    ("d", "Cajita con formas de pago"),
-    ("e", "Etiquetas chicas"),
-];
-/// El botón de la ficha agrega al carrito: ya no lleva enlace (`href`
-/// queda solo para leer fichas viejas).
-/// Cómo se ve la cantidad en el celular (ver [`ProductButtonProps::qty`]).
-pub const QTY_STYLES: &[(&str, &str)] = &[
-    ("a", "Botones redondos al lado"),
-    ("b", "Cantidad arriba, botón abajo"),
-];
-
 const CONTACT_FIELDS: &[Field] = &[
     field("title", "Título", text(60)),
     field("text", "Texto", long(300)),
@@ -1062,12 +1030,6 @@ const FOOTER_FIELDS: &[Field] = &[
     field("legal", "Texto legal", text(120)),
 ];
 
-pub const COUPON_LOOK_OPTIONS: &[(&str, &str)] = &[
-    ("", "Recortable (con muescas)"),
-    ("solid", "Sólido"),
-    ("soft", "Suave"),
-    ("line", "Minimal, con línea"),
-];
 const BAR_ALIGN_OPTIONS: &[(&str, &str)] = &[("center", "Centrado"), ("left", "A la izquierda")];
 const ANNOUNCEMENT_FIELDS: &[Field] = &[
     field("message", "Mensaje", text(120)),
@@ -1083,26 +1045,6 @@ const ANNOUNCEMENT_FIELDS: &[Field] = &[
     ),
 ];
 
-pub const VARIANT_STATS: &[(&str, &str)] = &[
-    ("a", "En una caja"),
-    ("b", "Sin caja, centradas"),
-    ("c", "Tarjetas con ícono"),
-];
-pub const VARIANT_STEPS: &[(&str, &str)] = &[
-    ("a", "En línea con números"),
-    ("b", "Línea de pasos (solo títulos)"),
-    ("c", "Tarjetas con número grande"),
-];
-pub const VARIANT_PRODUCT_CAROUSEL: &[(&str, &str)] = &[
-    ("a", "Flechas arriba a la derecha"),
-    ("b", "Flechas a los costados"),
-    ("c", "Sin caja, la última tarjeta asoma"),
-];
-pub const VARIANT_SOCIAL: &[(&str, &str)] = &[
-    ("a", "Íconos y botón flotante de WhatsApp"),
-    ("b", "Botón flotante con texto"),
-    ("c", "Franja de redes con usuario"),
-];
 /// Fin de una cuenta regresiva nueva: `days` días después de `unix_secs`, a
 /// las 23:59, como lo da `<input type="datetime-local">` (`2026-11-27T23:59`).
 /// Con una fecha fija en los valores de ejemplo, desde ese día todas las

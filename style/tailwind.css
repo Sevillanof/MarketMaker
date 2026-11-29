@@ -416,7 +416,6 @@
   --noise: 0;
 }
 
-
 /* Grilla compartida por el editor y el marketplace: 48 columnas y filas de
    8 px, sin huecos, para poder ubicar y medir los bloques con precisión.
    La separación entre bloques (`--mk-gap`, ver `domain::StoreLayout::gap`)
@@ -812,23 +811,11 @@ dialog .mk-grid,
     min-height: 2rem;
     padding-block: 0.375rem;
   }
-  /* Texto corrido: el enlace sigue a la última palabra, no salta solo a
-     otro renglón (el espacio antes del «·» no se corta). */
-  .mk-ann-msg {
-    display: block;
-    white-space: normal;
-    text-align: center;
-  }
-  .mk-ann-text {
-    overflow: visible;
-    white-space: normal;
-  }
   .mk-logos > div {
     flex-wrap: wrap;
     row-gap: 1rem;
   }
-  .mk-text .mk-title,
-  .mk-footer .mk-brand {
+  .mk-text .mk-title {
     white-space: normal;
     overflow: visible;
     text-overflow: clip;
@@ -893,20 +880,6 @@ dialog .mk-grid,
 }
 .mk-img picture {
   display: contents;
-}
-/* Banner y carrusel con texto blanco encima: mientras llega la foto (o si
-   no carga), fondo oscuro para que el texto se lea desde el primer momento. */
-:is(.mk-banner.mk-has-img .mk-banner-img, .mk-carousel .carousel-item) .mk-img:not([data-state="ok"]) {
-  background-color: #1f2937;
-  background-image: linear-gradient(90deg, #1f2937, #4b5563);
-}
-:is(.mk-banner.mk-has-img .mk-banner-img, .mk-carousel .carousel-item) .mk-img[data-state="error"]::after {
-  content: none;
-}
-/* Diseños donde el texto del banner va oscuro sobre fondo claro: sin cambio. */
-:is(.mk-d2, .mk-d3) .mk-banner.mk-has-img .mk-banner-img .mk-img:not([data-state="ok"]) {
-  background-color: var(--color-base-300);
-  background-image: none;
 }
 
 /* Asas de redimensionado del editor. */
@@ -1198,17 +1171,6 @@ dialog .mk-grid,
   justify-content: flex-end;
 }
 
-/* Panel "Letras" del editor: va en la capa superior (API `popover`), debajo
-   de la barra y contra el borde derecho. */
-.mk-popover {
-  inset: auto;
-  top: 3.75rem;
-  right: 1rem;
-  margin: 0;
-  max-height: calc(100vh - 5rem);
-  overflow-y: auto;
-}
-
 /* Ficha del producto (ver `widgets::ProductDialog`): un `<dialog>` modal de
    daisyUI. El contenido mide `domain::MODAL_W_PX` (800 px) de ancho, como el
    lienzo de la ficha en el editor; arriba queda lugar para Cerrar. */
@@ -1361,9 +1323,7 @@ dialog.mk-cart::backdrop {
   --btn-color: var(--mk-c);
   --btn-fg: var(--mk-cc);
 }
-/* Botón sobre un relleno del color: invertido. */
-.mk-d4 .btn.mk-btn,
-.mk-d1 .mk-countdown .btn.mk-btn {
+.mk-d4 .btn.mk-btn {
   --btn-color: var(--mk-cc);
   --btn-fg: var(--mk-c);
 }
@@ -1409,7 +1369,6 @@ dialog.mk-cart::backdrop {
 /* 2 · Con borde: marco y títulos del color sobre fondo claro. */
 .mk-d2 .mk-box:not(.mk-pad) { border: 2px solid var(--mk-c); box-shadow: none; }
 .mk-d2 .mk-item { border: 1.5px solid var(--mk-line); box-shadow: none; }
-.mk-d2 :is(.mk-title, .mk-brand, .mk-sub) { color: var(--mk-ct); }
 .mk-d2 .mk-icon { border: 2px solid var(--mk-c); color: var(--mk-ct); background: transparent; }
 .mk-d2 .mk-avatar { border: 2px solid var(--mk-c); color: var(--mk-ct); background: var(--color-base-100); }
 
@@ -1417,7 +1376,6 @@ dialog.mk-cart::backdrop {
 .mk-d3 .mk-box { background: var(--mk-soft); border-color: transparent; color: var(--color-base-content); }
 .mk-d3 .mk-box.mk-pad { padding: 1rem; }
 .mk-d3 .mk-item { background: var(--color-base-100); border-color: transparent; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
-.mk-d3 :is(.mk-title, .mk-brand) { color: var(--mk-ct); }
 .mk-d3 .mk-icon, .mk-d3 .mk-avatar { background: var(--mk-c); color: var(--mk-cc); }
 
 /* 4 · Intenso: todo el bloque del color; las tarjetas quedan claras. */
@@ -1440,60 +1398,8 @@ dialog.mk-cart::backdrop {
   text-underline-offset: 0.35em;
   line-height: 1.6;
 }
-.mk-d5 :is(.mk-sub, .mk-brand) { text-transform: uppercase; letter-spacing: 0.06em; }
 .mk-d5 .mk-icon { background: transparent; color: var(--mk-ct); }
 .mk-d5 .mk-avatar { background: transparent; color: var(--mk-ct); border: 1.5px solid currentColor; }
-
-/* Banner */
-.mk-banner .mk-banner-body { color: var(--color-base-content); }
-.mk-banner-title { text-wrap: balance; overflow-wrap: anywhere; }
-.mk-banner-sub { text-wrap: pretty; overflow-wrap: anywhere; }
-.mk-banner.mk-has-img .mk-banner-body { color: var(--color-neutral-content); }
-.mk-d2 .mk-banner .mk-banner-ov { display: none; }
-.mk-d2 .mk-banner.mk-has-img .mk-banner-body { color: var(--color-base-content); }
-.mk-d2 .mk-banner.mk-has-img .mk-banner-panel {
-  background: color-mix(in oklab, var(--color-base-100) 94%, transparent);
-  border-top: 4px solid var(--mk-c);
-  border-radius: var(--radius-box);
-  padding: 1.25rem 1.5rem;
-}
-.mk-d3 .mk-banner.mk-has-img { grid-template-columns: 1fr 1fr; place-items: stretch; }
-.mk-d3 .mk-banner.mk-has-img .mk-banner-img { position: relative; inset: auto; grid-column: 2; grid-row: 1; }
-.mk-d3 .mk-banner.mk-has-img .mk-banner-ov { display: none; }
-.mk-d3 .mk-banner.mk-has-img .mk-banner-body { grid-column: 1; grid-row: 1; align-self: center; justify-self: start; text-align: left; color: var(--color-base-content); padding-inline: 2rem; }
-.mk-d4 .mk-banner .mk-banner-ov { background: color-mix(in oklab, var(--mk-c) 82%, transparent); }
-/* Intenso con foto: el color va en un recuadro detrás del texto y la foto se
-   sigue viendo (antes la teñía entera). */
-.mk-d4 .mk-banner.mk-has-img .mk-banner-ov { background: rgb(0 0 0 / 0.25); }
-.mk-d4 .mk-banner.mk-has-img .mk-banner-panel {
-  background: var(--mk-c); color: var(--mk-cc); border-radius: var(--radius-box);
-  padding: 1.25rem 2rem; max-width: min(42rem, 100%);
-}
-.mk-d4 .mk-banner .mk-banner-body { color: var(--mk-cc); }
-.mk-d5 .mk-banner .mk-banner-ov { background: linear-gradient(to top, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.1) 75%); }
-.mk-d5 .mk-banner .mk-banner-body { align-self: end; justify-self: start; text-align: left; padding: 1.5rem 2rem; }
-.mk-d5 .mk-banner.mk-has-img .mk-banner-body { color: #fff; }
-
-/* Carrusel */
-.mk-d2 .mk-carousel .mk-car-ov { display: none; }
-.mk-d2 .mk-carousel .mk-car-body {
-  inset: auto auto 2.5rem 3.5rem;
-  max-width: 26rem;
-  padding: 1rem 1.25rem;
-  border-radius: var(--radius-box);
-  border-left: 5px solid var(--mk-c);
-  background: color-mix(in oklab, var(--color-base-100) 94%, transparent);
-  color: var(--color-base-content);
-}
-.mk-d3 .mk-carousel .mk-car-ov { background: linear-gradient(to right, var(--mk-soft) 40%, transparent 75%); }
-.mk-d3 .mk-carousel .mk-car-body { color: var(--color-base-content); }
-.mk-d4 .mk-carousel .mk-car-ov { background: linear-gradient(to right, color-mix(in oklab, var(--mk-c) 94%, transparent) 42%, transparent 78%); }
-.mk-d4 .mk-carousel .mk-car-body { color: var(--mk-cc); }
-.mk-d4 .mk-carousel .mk-car-arrow { background: var(--mk-c); color: var(--mk-cc); }
-.mk-d5 .mk-carousel .mk-car-ov { background: linear-gradient(to top, rgb(0 0 0 / 0.75), transparent 65%); }
-.mk-d5 .mk-carousel .mk-car-body { inset: auto 0 2.25rem 0; max-width: none; align-items: center; text-align: center; }
-.mk-d5 .mk-carousel .mk-car-arrow { border-radius: 0; }
-.mk-look:not(.mk-d1) .mk-carousel .mk-car-dot { background: var(--mk-c); outline: 1px solid var(--mk-cc); }
 
 /* Menú */
 .mk-d2 .mk-nav .mk-link:hover, .mk-d3 .mk-nav .mk-link:hover { color: var(--mk-ct); }
@@ -1506,38 +1412,10 @@ dialog.mk-cart::backdrop {
 
 /* Categorías */
 .mk-d2 .mk-cats .mk-cat { outline: 3px solid var(--mk-c); outline-offset: -3px; }
-.mk-d2 .mk-cats .mk-cat-label { background: color-mix(in oklab, var(--color-base-100) 94%, transparent); color: var(--color-base-content); }
-.mk-d3 .mk-cats .mk-cat-label { inset: auto auto 0.75rem 0.75rem; background: var(--mk-c); color: var(--mk-cc); border-radius: 999px; padding: 0.25rem 0.85rem; }
-.mk-d4 .mk-cats .mk-cat-label { background: var(--mk-c); color: var(--mk-cc); outline: 1px solid color-mix(in oklab, var(--mk-cc) 30%, transparent); }
 .mk-d5 .mk-cats .mk-cat { border-radius: 0; }
-.mk-d5 .mk-cats .mk-cat-label { text-align: center; text-transform: uppercase; letter-spacing: 0.1em; }
 
 /* Beneficios */
 .mk-d5 .mk-benefits .mk-benefit + .mk-benefit { border-left: 2px solid var(--mk-c); padding-left: 1rem; }
-
-/* Cuenta regresiva */
-.mk-d1 .mk-countdown { background: var(--mk-c); color: var(--mk-cc); }
-.mk-d1 .mk-countdown .mk-unit { background: color-mix(in oklab, var(--mk-cc) 15%, transparent); }
-.mk-d2 .mk-countdown { background: var(--color-base-100); }
-.mk-d2 .mk-countdown .mk-unit { border: 2px solid var(--mk-c); color: var(--mk-ct); }
-.mk-d3 .mk-countdown .mk-unit { background: var(--mk-c); color: var(--mk-cc); }
-.mk-d4 .mk-countdown .mk-unit { background: var(--mk-cc); color: var(--mk-c); }
-.mk-d5 .mk-countdown .mk-unit { color: var(--mk-ct); border-bottom: 3px solid var(--mk-c); border-radius: 0; }
-
-/* Tarjeta con la imagen de fondo */
-.mk-d4 .mk-card-overlay::before { background: var(--mk-c); opacity: 0.82; }
-.mk-d4 .mk-card-overlay .card-body { color: var(--mk-cc); }
-.mk-d2 .mk-card-overlay .card-body { color: var(--color-neutral-content); }
-
-/* Pestañas */
-.mk-tabs > .tab { --tab-border-color: transparent; }
-.mk-d2 .mk-tabs { background: var(--color-base-100); }
-.mk-d2 .mk-tabs > .tab:checked { box-shadow: inset 0 -3px var(--mk-c); color: var(--mk-ct); }
-.mk-d3 .mk-tabs > .tab:checked { --tab-bg: var(--mk-c); color: var(--mk-cc); }
-.mk-d4 .mk-tabs > .tab { color: var(--mk-cc); }
-.mk-d4 .mk-tabs > .tab:checked { --tab-bg: var(--color-base-100); color: var(--color-base-content); }
-.mk-d5 .mk-tabs > .tab { text-transform: uppercase; letter-spacing: 0.06em; }
-.mk-d5 .mk-tabs > .tab:checked { --tab-bg: transparent; box-shadow: inset 0 -3px var(--mk-c); }
 
 /* Preguntas */
 .mk-look .mk-faq .collapse-title::after { color: var(--mk-ct); }
@@ -1570,15 +1448,6 @@ dialog.mk-cart::backdrop {
 .mk-d4 .mk-chip[aria-pressed="true"] { background: var(--mk-cc); color: var(--mk-c); }
 .mk-d5 .mk-chip { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding-inline: 0.5rem; text-transform: uppercase; letter-spacing: 0.06em; }
 .mk-d5 .mk-chip[aria-pressed="true"] { background: transparent; color: var(--mk-ct); border-bottom-color: var(--mk-c); }
-
-/* Etiquetas en columna y casillas de los filtros */
-.mk-check { --input-color: var(--mk-c); }
-.mk-d4 .mk-box .mk-check { --input-color: var(--mk-cc); }
-.mk-tagcheck .mk-chip-n, .mk-tagmenu .mk-chip-n { opacity: 0.6; font-size: 0.85em; }
-.mk-d5 .mk-tagcol .mk-tagcheck { border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent); }
-
-/* Etiquetas con foto (círculos) */
-.mk-circles-row { justify-content: safe center; }
 .mk-circle { display: flex; flex-direction: column; align-items: center; gap: 0.45rem; flex-shrink: 0; width: 6.5rem; cursor: pointer; background: none; border: 0; color: inherit; }
 .mk-circle-ring { display: block; width: 5.5rem; height: 5.5rem; border-radius: 999px; padding: 3px; background: color-mix(in oklab, var(--color-base-content) 14%, transparent); transition: background 0.15s; }
 .mk-circle-img { display: block; position: relative; width: 100%; height: 100%; border-radius: 999px; overflow: hidden; border: 3px solid var(--color-base-100); background: var(--color-base-200); }
@@ -1594,82 +1463,25 @@ dialog.mk-cart::backdrop {
 .mk-d4 .mk-circle-img { border-color: var(--mk-c); }
 .mk-d5 .mk-circle-ring, .mk-d5 .mk-circle-img { border-radius: 0; }
 .mk-d5 .mk-circle-label { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.75em; }
-
-/* Buscador con filtros */
-.mk-filterbtn { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: var(--radius-field); padding: 0.55rem 0.9rem; font-size: 0.9em; font-weight: 600; cursor: pointer; border: 1.5px solid var(--mk-c); color: var(--mk-ct); background: var(--color-base-100); }
-.mk-filterbtn:focus-visible, .mk-pill:focus-visible { outline: 2px solid var(--mk-c); outline-offset: 2px; }
+.mk-pill:focus-visible { outline: 2px solid var(--mk-c); outline-offset: 2px; }
 .mk-pill { display: inline-flex; align-items: center; gap: 0.45rem; flex-shrink: 0; white-space: nowrap; border-radius: 999px; padding: 0.35rem 0.8rem; font-size: 0.85em; background: var(--mk-soft); color: var(--mk-ct); cursor: pointer; }
 .mk-pill span { opacity: 0.6; }
-.mk-tagmenu { position: fixed; inset: auto; margin: 0; min-width: 15rem; max-height: 22rem; overflow-y: auto; padding: 0.4rem 0; border: 1px solid var(--color-base-300); border-radius: var(--radius-box); background: var(--color-base-100); color: var(--color-base-content); box-shadow: 0 12px 30px rgb(0 0 0 / 0.16); font-size: 0.9rem; }
-/* Menú de filtros: sombras arriba y abajo cuando hay más etiquetas para
-   ver (si no, la lista cortada no avisa que sigue). */
-.mk-tagmenu { container-type: scroll-state; }
-.mk-tagmenu::before,
-.mk-tagmenu::after {
-  content: "";
-  display: block;
-  position: sticky;
-  block-size: .75rem;
-  z-index: 1;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity .2s;
-}
-.mk-tagmenu::before { inset-block-start: 0; margin-block-end: -.75rem; background: radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / .18), transparent); }
-.mk-tagmenu::after { inset-block-end: 0; margin-block-start: -.75rem; background: radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / .18), transparent); }
-@container scroll-state(scrollable: block-start) { .mk-tagmenu::before { opacity: 1; } }
-@container scroll-state(scrollable: block-end) { .mk-tagmenu::after { opacity: 1; } }
-@supports not (container-type: scroll-state) {
-  .mk-tagmenu::before, .mk-tagmenu::after { animation: mk-show-shadow linear both; animation-timeline: scroll(); }
-  .mk-tagmenu::before { animation-range: 0 2rem; }
-  .mk-tagmenu::after { animation-direction: reverse; animation-range: calc(100% - 2rem) 100%; }
-}
-@keyframes mk-show-shadow { to { opacity: 1; } }
-.mk-d4 .mk-filterbtn { background: var(--mk-cc); color: var(--mk-c); border-color: var(--mk-cc); }
 .mk-d4 .mk-pill { background: color-mix(in oklab, var(--mk-cc) 18%, transparent); color: var(--mk-cc); }
-.mk-d4 .mk-tagsearch .mk-search { color: var(--color-base-content); }
-.mk-d5 .mk-filterbtn, .mk-d5 .mk-pill { border-radius: 0; }
+.mk-d5 .mk-pill { border-radius: 0; }
 
 /* Categorías: columna, tarjetas con foto y menú desplegable */
 .mk-scrollrow { scrollbar-width: thin; }
-.mk-catrow-btn { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%; text-align: left; padding: 0.4rem 0.65rem; border: 0; border-radius: var(--radius-field); background: none; color: inherit; cursor: pointer; }
-.mk-catrow-btn:hover { background: var(--mk-soft); }
-.mk-catrow-btn[aria-pressed="true"] { background: var(--mk-soft); color: var(--mk-ct); font-weight: 700; }
-.mk-catrow-btn:focus-visible, .mk-catcard:focus-visible, .mk-catmenu-item:focus-visible { outline: 2px solid var(--mk-c); outline-offset: 2px; }
-.mk-catrow-btn .mk-chip-n { opacity: 0.6; font-size: 0.85em; }
+.mk-catcard:focus-visible { outline: 2px solid var(--mk-c); outline-offset: 2px; }
 .mk-catcard { position: relative; display: block; overflow: hidden; aspect-ratio: 4 / 3; border: 0; border-radius: var(--radius-box); padding: 0; text-align: left; color: #fff; cursor: pointer; background: var(--color-base-200); }
 .mk-catcard::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 35%, rgb(0 0 0 / 0.6)); pointer-events: none; }
-.mk-catcard-text { position: absolute; inset-inline: 0.75rem; bottom: 0.6rem; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
 .mk-catcard .mk-chip-n { opacity: 0.85; font-size: 0.85em; }
 .mk-catcard[aria-pressed="true"] { outline: 3px solid var(--mk-c); outline-offset: 2px; }
-.mk-catmenu { min-width: 14rem; padding: 0.3rem 0; }
-.mk-catmenu-item { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; padding: 0.45rem 1rem; text-align: left; background: none; border: 0; color: inherit; cursor: pointer; }
-.mk-catmenu-item:hover { background: var(--color-base-200); }
-.mk-catmenu-sub { padding-left: 1.9rem; font-size: 0.95em; opacity: 0.85; }
-.mk-catmenu-group + .mk-catmenu-group { border-top: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent); margin-top: 0.2rem; padding-top: 0.2rem; }
-
-/* Productos con pestañas */
-.mk-tabs-head { border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent); }
-.mk-tab { flex-shrink: 0; white-space: nowrap; padding: 0.55rem 0.1rem; margin-bottom: -1px; border-bottom: 3px solid transparent; font-size: 0.95em; opacity: 0.75; cursor: pointer; background: none; color: inherit; }
-.mk-tab:hover { opacity: 1; }
-.mk-tab[aria-pressed="true"] { opacity: 1; font-weight: 600; color: var(--mk-ct); border-bottom-color: var(--mk-c); }
-.mk-tab:focus-visible { outline: 2px solid var(--mk-c); outline-offset: 2px; }
-.mk-d3 .mk-tab[aria-pressed="true"] { background: var(--color-base-100); border-radius: var(--radius-field) var(--radius-field) 0 0; padding-inline: 0.8rem; }
-.mk-d4 .mk-tabs-head { border-color: color-mix(in oklab, var(--mk-cc) 30%, transparent); }
-.mk-d4 .mk-tab[aria-pressed="true"] { color: var(--mk-cc); border-bottom-color: var(--mk-cc); }
-.mk-d5 .mk-tab { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.8em; }
 
 /* Logos */
 .mk-d2 .mk-logos .mk-logo { border: 1.5px solid var(--mk-line); border-radius: 999px; padding: 0.4rem 1rem; }
 .mk-d4 .mk-logos .mk-logo { background: var(--color-base-100); border-radius: var(--radius-field); padding: 0.4rem 0.9rem; }
 .mk-d4 .mk-logos .mk-sub { color: inherit; }
 .mk-d5 .mk-logos .mk-logo img { filter: none; opacity: 1; }
-
-/* Imagen */
-.mk-d2 .mk-image { border: 4px solid var(--mk-c); }
-.mk-d3 .mk-image, .mk-d4 .mk-image { padding: 0.6rem; }
-.mk-d3 .mk-image .mk-img, .mk-d4 .mk-image .mk-img { border-radius: calc(var(--radius-box) * 0.7); overflow: hidden; }
-.mk-d5 .mk-image { box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.45); }
 
 /* Pie */
 .mk-d1 .mk-footer { background: var(--color-neutral); color: var(--color-neutral-content); border-top: 4px solid var(--mk-c); }
@@ -1700,26 +1512,6 @@ dialog.mk-cart::backdrop {
 .mk-d4 .mk-contact .mk-item .mk-icon { background: var(--mk-soft); color: var(--mk-ct); }
 .mk-d4 .mk-contact .mk-contact-ways > p { color: var(--mk-cc); }
 .mk-d5 .mk-contact-side { background: transparent; color: inherit; border-left: 4px solid var(--mk-c); }
-
-/* Ficha del producto */
-.mk-d2 .mk-pname { box-shadow: none; border: 0; }
-.mk-d1 .mk-pname, .mk-d1 .mk-pdesc, .mk-d2 .mk-pname { padding: 0 4px; }
-.mk-d1 .mk-pdesc, .mk-d5 .mk-pdesc { padding: 0 4px; }
-.mk-d2 .mk-pdesc { border: 0; border-left: 4px solid var(--mk-c); border-radius: 0; padding: 0 0 0 1rem; }
-.mk-d5 .mk-pdesc p::first-letter { float: left; font-size: 2.6em; line-height: 0.9; padding-right: 0.12em; font-weight: 700; color: var(--mk-ct); }
-.mk-pprice .mk-pricetag { color: var(--mk-ink); }
-.mk-pprice .mk-pricetag .mk-price { color: inherit; }
-.mk-d2 .mk-pprice .mk-pricetag { border: 2px solid var(--mk-c); border-radius: 999px; padding: 0.15rem 0.9rem; }
-.mk-d3 .mk-pprice .mk-pricetag { background: var(--mk-soft); border-radius: 999px; padding: 0.15rem 0.9rem; }
-.mk-d4 .mk-pprice .mk-pricetag { background: var(--mk-c); color: var(--mk-cc); border-radius: var(--radius-field); padding: 0.2rem 0.9rem; }
-.mk-d5 .mk-pprice .mk-pricetag { font-size: 1.5em; text-decoration: underline 3px var(--mk-c); text-underline-offset: 0.3em; }
-
-/* Bloque Precio: cuotas, transferencia y cajita de formas de pago. */
-.mk-pprice .mk-psave {
-  font-size: 0.75rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px;
-  background: color-mix(in oklab, var(--color-success) 22%, var(--color-base-100));
-  color: color-mix(in oklab, var(--color-success) 55%, black);
-}
 /* Etiquetas suaves («Esperando pago», «Agotado», «Venció», «10 % de
    descuento») en la tienda y en el panel: el texto en el color puro casi no
    se leía sobre el fondo claro (contraste menor a 4,5:1). */
@@ -1728,87 +1520,6 @@ dialog.mk-cart::backdrop {
 .badge-soft.badge-error { color: color-mix(in oklab, var(--color-error) 70%, black); }
 /* Texto verde sobre fondo claro («✓ Conectado»). */
 .mk-ok-text { color: color-mix(in oklab, var(--color-success) 55%, black); }
-
-/* Estilo «Etiquetas chicas»: una debajo de la otra. */
-.mk-pprice .mk-ptags:empty { display: none; }
-.mk-pprice .mk-ptag {
-  font-size: 0.75rem; line-height: 1rem; padding: 0.125rem 0.5rem; border-radius: 999px;
-  background: var(--color-base-200);
-}
-.mk-pprice .mk-ptag-save {
-  font-weight: 600;
-  background: color-mix(in oklab, var(--color-success) 16%, var(--color-base-100));
-  color: color-mix(in oklab, var(--color-success) 55%, black);
-}
-.mk-pprice .mk-paybox {
-  display: grid; width: 100%; margin-top: 0.25rem;
-  border: 1px solid var(--color-base-300); border-radius: var(--radius-box);
-}
-.mk-pprice .mk-paybox > div {
-  display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
-  padding: 0.6rem 0.9rem; font-size: 0.85rem;
-}
-.mk-pprice .mk-paybox > div + div { border-top: 1px solid var(--color-base-300); }
-.mk-pprice .mk-paybox b { font-size: 0.95rem; white-space: nowrap; }
-.mk-d2 .mk-pprice .mk-paybox { border: 2px solid var(--mk-c); }
-.mk-d3 .mk-pprice .mk-paybox { background: var(--mk-soft); border-color: transparent; }
-.mk-d4 .mk-pprice .mk-paybox { background: var(--mk-c); color: var(--mk-cc); border-color: transparent; }
-.mk-d4 .mk-pprice .mk-paybox > div + div { border-color: color-mix(in oklab, var(--mk-cc) 25%, transparent); }
-.mk-d5 .mk-pprice .mk-paybox { border-width: 0 0 0 3px; border-color: var(--mk-c); border-radius: 0; }
-
-/* Foto de la ficha: carteles, carril que se desliza, flechas y puntitos. */
-.mk-ptag {
-  display: inline-flex; align-items: center; gap: 0.4rem;
-  font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.6rem; border-radius: 999px;
-  background: var(--color-base-100); color: var(--color-base-content);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
-}
-.mk-ptag-dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: #f59e0b; box-shadow: 0 0 0 3px #f59e0b33; }
-.mk-ptrack {
-  display: flex; height: 100%; overflow-x: auto; overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory; scrollbar-width: none;
-}
-.mk-ptrack::-webkit-scrollbar { display: none; }
-.mk-ptrack:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
-.mk-pslide { flex: 0 0 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; }
-@media (prefers-reduced-motion: no-preference) {
-  .mk-ptrack { scroll-behavior: smooth; }
-}
-.mk-parrow { border: 0; background: var(--color-base-100); color: var(--color-base-content); box-shadow: 0 1px 4px rgb(0 0 0 / 0.15); }
-.mk-parrow:disabled { opacity: 0; pointer-events: none; }
-.mk-parrow-glass { background: color-mix(in oklab, var(--color-base-100) 80%, transparent); backdrop-filter: blur(6px); }
-.mk-pdots { display: flex; align-items: center; }
-.mk-pdots button { display: grid; place-items: center; padding: 0.5rem 0.2rem; cursor: pointer; }
-.mk-pdots i { display: block; width: 0.45rem; height: 0.45rem; border-radius: 999px; transition: width 0.2s; }
-.mk-pdots-light i { background: rgb(255 255 255 / 0.6); box-shadow: 0 0 2px rgb(0 0 0 / 0.3); }
-.mk-pdots-light [aria-current] i { width: 1.1rem; background: #fff; }
-.mk-pdots-dark i { width: 0.5rem; height: 0.5rem; background: color-mix(in oklab, var(--color-base-content) 25%, transparent); }
-.mk-pdots-dark [aria-current] i { background: var(--color-base-content); }
-/* Mosaico: dos altas y una ancha, y se repite. */
-.mk-pmosaic { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 0.4rem; align-content: start; scrollbar-width: thin; }
-.mk-pmosaic > .mk-box { height: auto; min-height: 0; }
-.mk-pmosaic > .mk-box { aspect-ratio: 4 / 5; }
-.mk-pmosaic > .mk-box:nth-child(3n) { grid-column: span 2; aspect-ratio: 2 / 1; }
-.mk-pmosaic[data-n="1"], .mk-pmosaic[data-n="2"] { grid-auto-rows: 1fr; }
-.mk-pmosaic[data-n="1"] { grid-template-columns: 1fr; }
-.mk-pmosaic[data-n="1"] > .mk-box { aspect-ratio: auto; height: 100%; }
-.mk-pmosaic[data-n="2"] > .mk-box { aspect-ratio: auto; height: 100%; }
-.mk-d3 .mk-pmosaic, .mk-d4 .mk-pmosaic { padding: 0; }
-/* Miniaturas al costado. */
-.mk-pside { grid-template-columns: 4rem 1fr; }
-.mk-pthumb {
-  width: 4rem; height: 4rem; flex: none; overflow: hidden; cursor: pointer;
-  border-radius: var(--radius-field); outline: 1px solid var(--color-base-300); outline-offset: -1px;
-}
-.mk-pthumb[aria-pressed="true"] { outline: 2px solid var(--color-base-content); outline-offset: -2px; }
-.mk-d3 .mk-pside, .mk-d4 .mk-pside { padding: 0; }
-/* Visor: caja suave y redondeada, foto adentro y puntitos abajo. */
-.mk-pvisor {
-  background: var(--color-base-200); border-radius: calc(var(--radius-box) * 2.5);
-  padding: 1.25rem 1.25rem 0.5rem;
-}
-.mk-pvisor-img { border-radius: calc(var(--radius-box) * 1.5); }
-.mk-pvisor:not(:has(.mk-pdots)) { padding-bottom: 1.25rem; }
 .mk-d3 .mk-pbtn .btn.mk-btn { --btn-color: var(--mk-soft); --btn-fg: var(--mk-ct); --btn-shadow: none; }
 .mk-d4 .mk-pbtn { align-items: stretch; }
 .mk-d4 .mk-pbtn .btn.mk-btn { --btn-color: var(--mk-c); --btn-fg: var(--mk-cc); width: 100%; box-shadow: 0 8px 20px -8px var(--mk-c); }
@@ -1823,59 +1534,6 @@ dialog.mk-cart::backdrop {
   transition: border-color 0.15s ease;
   z-index: 4;
 }
-
-/* Cajón "Mi tienda" (ver `store_drawer.rs`). `.mk-side` es la medida de
-   un lado en el cuadro de márgenes; `.mk-seg`, un selector de dos o más
-   opciones en una sola pieza. */
-.mk-side {
-  display: flex;
-  align-items: baseline;
-  gap: 1px;
-  border-radius: 6px;
-  border: 1px solid var(--color-base-300);
-  background: var(--color-base-100);
-  padding: 2px 7px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-.mk-side small {
-  font-size: 0.625rem;
-  font-weight: 500;
-  color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
-}
-.mk-side:hover {
-  border-color: var(--color-primary);
-}
-.mk-side.is-active {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 18%, transparent);
-}
-.mk-seg {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: var(--radius-field);
-  background: var(--color-base-200);
-}
-.mk-seg > button {
-  flex: 1;
-  white-space: nowrap;
-  border-radius: calc(var(--radius-field) - 1px);
-  padding: 4px 6px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
-}
-.mk-seg > button.is-active {
-  background: var(--color-base-100);
-  color: var(--color-primary);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
-}
-
 
 /* Edición directa en el lienzo: el texto original se esconde y encima va un
    cuadro con las mismas letras. */
@@ -1971,22 +1629,6 @@ dialog.mk-cart::backdrop {
 .mk-navpop:not(:popover-open) {
   display: none;
 }
-
-/* ── Menú: estilos «Flotante» y «Logo al centro», fondos y desplegable en
-   columnas (ver `NavbarWidget`). Van después de los diseños (`.mk-dN`) y con
-   `.mk-look` delante para ganarles: el fondo elegido manda. */
-.mk-node-float {
-  position: relative;
-  z-index: 5;
-  overflow: visible;
-}
-.mk-look .mk-nav.mk-nav-float {
-  margin: 0.75rem 1rem 0;
-  width: calc(100% - 2rem);
-  height: calc(100% - 0.75rem);
-  border-radius: calc(var(--radius-box) * 1.6);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
-}
 .mk-look .mk-nav[class*="mk-tone-"] .mk-link,
 .mk-look .mk-nav[class*="mk-tone-"] .btn-ghost {
   color: inherit;
@@ -1994,56 +1636,6 @@ dialog.mk-cart::backdrop {
 }
 /* Los desplegables con la misma letra que los enlaces sueltos. */
 .mk-nav .menu-horizontal button.mk-link { font-size: inherit; }
-.mk-look .mk-nav.mk-tone-glass {
-  background: color-mix(in oklab, var(--color-base-100) 16%, transparent);
-  color: #fff;
-  border: 1px solid rgb(255 255 255 / 0.3);
-  box-shadow: none;
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  backdrop-filter: blur(14px) saturate(1.4);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
-}
-/* Sin desenfoque (navegadores viejos), más opaco para que se lea. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .mk-look .mk-nav.mk-tone-glass { background: rgb(0 0 0 / 0.45); }
-}
-.mk-look .mk-nav.mk-tone-dark {
-  background: var(--color-neutral);
-  color: var(--color-neutral-content);
-  border-color: transparent;
-}
-.mk-look .mk-nav.mk-tone-color {
-  background: var(--mk-c);
-  color: var(--mk-cc);
-  border-color: transparent;
-}
-.mk-look .mk-nav.mk-tone-soft {
-  background: var(--mk-soft);
-  color: var(--mk-ct);
-  border-color: transparent;
-}
-.mk-nav.mk-tone-dark .mk-avatar-buyer { background: var(--color-neutral-content); color: var(--color-neutral); }
-.mk-nav.mk-tone-color .mk-avatar-buyer { background: var(--mk-cc); color: var(--mk-c); }
-.mk-nav.mk-tone-glass .mk-avatar-buyer { background: #fff; color: #111; text-shadow: none; }
-.mk-nav.mk-tone-soft .mk-avatar-buyer { background: var(--mk-c); color: var(--mk-cc); }
-.mk-nav.mk-nav-upper .menu-horizontal .mk-link {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-.mk-nav.mk-nav-center {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-}
-.mk-nav-center .mk-brand { font-size: 1.35rem; font-weight: 800; }
-/* En el celular el logo cede lugar: la cuenta y el carrito no se pisan. */
-@media (max-width: 767px) {
-  .mk-nav.mk-nav-center { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .mk-nav-center .mk-nav-brand { min-width: 0; justify-content: center; }
-  .mk-nav-center .mk-brand { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; }
-}
-.mk-nav-center.mk-nav-upper .mk-brand { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 900; }
 .mk-navsearch-box {
   width: 15rem;
   max-width: 30cqi;
@@ -2078,21 +1670,6 @@ dialog.mk-cart::backdrop {
 .mk-mega-lead { font-weight: 600; }
 .mk-mega .mk-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mk-mega-pic { border-radius: var(--radius-box); align-self: start; }
-/* «Fondo de color»: el color del bloque, títulos más grandes y la foto con
-   esquinas bien redondeadas. */
-.mk-navpop.mk-navpop-color {
-  background: var(--mk-soft, var(--color-base-200));
-  color: var(--mk-ct, var(--color-base-content));
-  border-color: transparent;
-}
-.mk-navpop-color .mk-mega { padding: 1.6rem 2.5rem 1.8rem; gap: 1.75rem; }
-.mk-navpop-color .mk-mega-h { font-size: 1.125rem; }
-.mk-navpop-color .mk-mega-col ul { font-size: 0.95rem; }
-.mk-navpop-color .mk-mega-pic { border-radius: calc(var(--radius-box) * 2.5); }
-/* Con el menú oscuro o del color, el desplegable va del color lleno. */
-.mk-d4 .mk-navpop.mk-navpop-color,
-.mk-nav.mk-tone-color .mk-navpop.mk-navpop-color,
-.mk-nav.mk-tone-dark .mk-navpop.mk-navpop-color { background: var(--mk-c); color: var(--mk-cc); }
 
 /* ── Colores y talles en la ficha (ver `VariantBuy`) ──
    Cada opción es un radio escondido dentro de su etiqueta: la etiqueta es
@@ -2160,68 +1737,6 @@ dialog.mk-cart::backdrop {
 .mk-vqty.mk-vqty-out { border-color: color-mix(in oklab, var(--color-error) 45%, transparent); background: color-mix(in oklab, var(--color-error) 6%, var(--color-base-100)); }
 .mk-pill-soft { background: color-mix(in oklab, var(--color-primary) 12%, var(--color-base-100)); }
 
-/* ── Anuncio «Cupón» (ver `CouponWidget`) ── */
-.mk-coupon { justify-content: center; }
-.mk-coupon-code {
-  display: inline-block;
-  padding: 0.1rem 0.55rem;
-  border: 1.5px dashed currentColor;
-  border-radius: 0.375rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-}
-.mk-coupon-seg { align-items: center; gap: 0.5rem; font-weight: 700; letter-spacing: 0.06em; font-size: 0.75rem; text-transform: uppercase; }
-.mk-coupon-seg .mk-coupon-code { font-size: 0.9rem; }
-.mk-coupon-text { font-weight: 600; }
-.mk-coupon-note { font-size: 0.8rem; font-weight: 600; opacity: 0.85; white-space: nowrap; }
-.mk-coupon-kicker { font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; opacity: 0.75; }
-.mk-coupon-fail { color: inherit; opacity: 0.9; }
-.mk-look .mk-coupon .mk-coupon-btn {
-  --btn-color: var(--mk-cc);
-  --btn-fg: var(--mk-c);
-  --btn-shadow: none;
-  border-radius: 999px;
-}
-/* Recortable: relleno del color, con muescas a los costados y una línea
-   punteada antes del botón, como un cupón de papel. */
-.mk-look .mk-coupon-notch {
-  background: var(--mk-c);
-  color: var(--mk-cc);
-  border-radius: var(--radius-box);
-  -webkit-mask: radial-gradient(circle 0.7rem at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle 0.7rem at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
-  mask: radial-gradient(circle 0.7rem at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle 0.7rem at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
-  padding-inline: 1.6rem;
-}
-.mk-coupon-notch .mk-coupon-text { font-size: 1.05rem; font-weight: 800; text-align: center; }
-.mk-coupon-notch .mk-coupon-seg { padding-right: 1rem; border-right: 2px dashed color-mix(in oklab, currentColor 45%, transparent); }
-.mk-coupon-notch .mk-coupon-btn { margin-left: 0.25rem; }
-.mk-look .mk-coupon-solid { background: var(--mk-c); color: var(--mk-cc); border-radius: var(--radius-box); }
-.mk-look .mk-coupon-soft {
-  background: var(--mk-soft);
-  color: var(--mk-ct);
-  border: 1.5px dashed var(--mk-line);
-  border-radius: var(--radius-box);
-}
-.mk-look .mk-coupon-soft .mk-coupon-btn,
-.mk-look .mk-coupon-line .mk-coupon-btn {
-  --btn-color: var(--mk-c);
-  --btn-fg: var(--mk-cc);
-}
-.mk-look .mk-coupon-line {
-  background: var(--color-base-100);
-  color: var(--color-base-content);
-  border: 0;
-  border-block: 2px solid var(--mk-c);
-  border-radius: 0;
-  box-shadow: none;
-}
-.mk-coupon-line .mk-coupon-code { color: var(--mk-ct); }
-.mk-coupon-line .mk-coupon-text { font-weight: 500; }
-
 /* Fila de productos que se desliza: sin barra de desplazamiento visible y,
    si la persona no pidió menos movimiento, con desplazamiento suave. */
 .mk-rail {
@@ -2236,77 +1751,6 @@ dialog.mk-cart::backdrop {
 .mk-rail:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-}
-
-/* Botón flotante de WhatsApp: verde de la marca, con texto blanco legible.
-   Si hay barra del carrito abajo, se sube para no taparla. */
-.mk-wa-float {
-  background: #0f7a43;
-}
-.mk-wa-float:hover {
-  background: #0c6537;
-}
-.mk-wa-float:focus-visible {
-  outline: 3px solid var(--color-base-content);
-  outline-offset: 2px;
-}
-.mk-store:has(.mk-cart-bar) .mk-wa-float.fixed {
-  bottom: 5.5rem;
-}
-
-/* Tema de la tienda dentro de "Mi tienda" (ver `theme_panel.rs`). */
-.mk-swatch-strip {
-  display: flex;
-  overflow: hidden;
-  border-radius: 8px;
-  border: 1px solid rgb(0 0 0 / 0.14);
-}
-.mk-swatch {
-  flex: 1;
-  height: 26px;
-  font-size: 10.5px;
-  font-weight: 800;
-  line-height: 1;
-}
-.mk-swatch:hover {
-  filter: brightness(0.93);
-}
-.mk-swatch:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}
-/* Una esquina de muestra: el arco cambia con `--r`. */
-.mk-rad {
-  position: relative;
-  height: 36px;
-  overflow: hidden;
-  border-radius: 7px;
-  border: 2px solid var(--color-base-300);
-  background: var(--color-base-200);
-  transition: border-color 0.15s ease;
-}
-.mk-rad::before {
-  content: "";
-  position: absolute;
-  left: 8px;
-  top: 8px;
-  width: 40px;
-  height: 40px;
-  border-top: 2.5px solid color-mix(in oklab, var(--color-base-content) 40%, transparent);
-  border-left: 2.5px solid color-mix(in oklab, var(--color-base-content) 40%, transparent);
-  border-top-left-radius: var(--r);
-  background: var(--color-base-300);
-}
-.mk-rad:hover {
-  border-color: var(--color-primary);
-}
-.mk-rad[aria-pressed="true"] {
-  border-color: var(--color-primary);
-  background: color-mix(in oklab, var(--color-primary) 10%, var(--color-base-100));
-}
-.mk-rad[aria-pressed="true"]::before {
-  border-color: var(--color-primary);
-  background: color-mix(in oklab, var(--color-primary) 22%, var(--color-base-100));
 }
 /* Selector de color: un solo `popover` para todas las muestras. Sin
    anclaje CSS, queda arriba a la izquierda, junto al cajón. */
@@ -2353,80 +1797,6 @@ dialog.mk-cart::backdrop {
   border-color: var(--color-primary);
   background: color-mix(in oklab, var(--color-primary) 8%, var(--color-base-100));
   color: var(--color-primary);
-}
-
-/* Desplegable de letras (ver `Letters` en `store_drawer.rs`). Con
-   `appearance: base-select` el desplegable se dibuja con nuestro estilo y
-   cada opción se ve en su tipografía; sin soporte queda el nativo. */
-.mk-fontselect,
-.mk-fontselect::picker(select) {
-  appearance: base-select;
-}
-.mk-fontselect {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  height: 2.25rem;
-  padding: 0 0.625rem;
-  border: 1px solid var(--color-base-300);
-  border-radius: 8px;
-  background: var(--color-base-100);
-  color: var(--color-base-content);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-.mk-fontselect:hover,
-.mk-fontselect:focus-visible {
-  border-color: var(--color-primary);
-}
-.mk-fontselect:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-.mk-fontselect::picker(select) {
-  padding: 0.25rem;
-  border: 1px solid var(--color-base-300);
-  border-radius: 10px;
-  background: var(--color-base-100);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
-}
-.mk-fontselect option {
-  padding: 0.5rem 0.625rem;
-  border-radius: 6px;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--color-base-content);
-  cursor: pointer;
-}
-.mk-fontselect option:hover,
-.mk-fontselect option:focus-visible {
-  background: var(--color-base-200);
-}
-.mk-fontselect option:checked {
-  background: color-mix(in oklab, var(--color-primary) 10%, var(--color-base-100));
-  color: var(--color-primary);
-}
-.mk-fontselect::picker-icon {
-  color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
-}
-
-/* Campo numérico chico (márgenes de cada lado). */
-.mk-num {
-  width: 100%;
-  height: 1.75rem;
-  border: 1px solid var(--color-base-300);
-  border-radius: 6px;
-  background: var(--color-base-100);
-  padding: 0 0.25rem;
-  text-align: center;
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-.mk-num:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 1px;
 }
 
 /* Márgenes: cruz con un campo por lado y una mini pantalla al medio. */
@@ -2800,26 +2170,6 @@ dialog.mk-cart::backdrop {
   body:has(.mk-qpanel:not(.max-sm\:hidden)) .mk-help { display: none; }
 }
 
-/* Ficha de un producto con cambios sin guardar (ver `products::ProductForm`):
-   la barra de Guardar queda fija abajo, oscura, con "Descartar". */
-@media (min-width: 640px) {
-  .mk-savebar.mk-unsaved {
-    position: sticky;
-    bottom: 1rem;
-    z-index: 25;
-    border: 0;
-    border-radius: var(--radius-box);
-    padding: 0.625rem 0.75rem 0.625rem 1.25rem;
-    background: #111827;
-    color: #fff;
-    box-shadow: 0 10px 30px rgb(0 0 0 / 0.2);
-  }
-  .mk-savebar.mk-unsaved .mk-unsaved-text { display: block; }
-  .mk-savebar.mk-unsaved .btn-ghost { display: inline-flex; color: #fff; }
-  .mk-savebar.mk-unsaved .btn-ghost:hover { background: rgb(255 255 255 / 0.1); }
-  .mk-savebar.mk-unsaved .text-error { color: #fca5a5; }
-}
-
 /* Panel en el teléfono (menos de 640 px). En pantallas más grandes nada de esto
    se aplica: el panel se ve como siempre. */
 @media (max-width: 639px) {
@@ -2905,8 +2255,10 @@ dialog.mk-sheet::backdrop {
    en el celular, porque no entra el diseño a dos columnas. */
 dialog.mk-open-drawer { place-items: stretch end; }
 dialog.mk-open-sheet { place-items: end center; }
-@media (min-width: 768px) { dialog.mk-open-auto { place-items: stretch end; } }
-@media (max-width: 767px) { dialog.mk-open-auto { place-items: end center; } }
+@media (min-width: 768px) { dialog.mk-open-auto { place-items: stretch end; }
+}
+@media (max-width: 767px) { dialog.mk-open-auto { place-items: end center; }
+}
 dialog.mk-open-drawer .mk-dialog-box {
   width: min(520px, 100%); max-width: none; height: 100dvh; max-height: none;
   border-radius: 0; translate: 0 0;
@@ -2948,8 +2300,10 @@ dialog.mk-open-sheet .mk-dialog-box::before {
 @media (prefers-reduced-motion: no-preference) {
   dialog.mk-open-drawer[open] .mk-dialog-box { animation: mk-drawer-in 0.22s ease-out; }
   dialog.mk-open-sheet[open] .mk-dialog-box { animation: mk-sheet-in 0.22s ease-out; }
-  @media (min-width: 768px) { dialog.mk-open-auto[open] .mk-dialog-box { animation: mk-drawer-in 0.22s ease-out; } }
-  @media (max-width: 767px) { dialog.mk-open-auto[open] .mk-dialog-box { animation: mk-sheet-in 0.22s ease-out; } }
+  @media (min-width: 768px) { dialog.mk-open-auto[open] .mk-dialog-box { animation: mk-drawer-in 0.22s ease-out; }
+}
+  @media (max-width: 767px) { dialog.mk-open-auto[open] .mk-dialog-box { animation: mk-sheet-in 0.22s ease-out; }
+}
 }
 @keyframes mk-drawer-in { from { transform: translateX(40px); opacity: 0; } }
 @keyframes mk-sheet-in { from { transform: translateY(40px); opacity: 0; } }
@@ -3223,80 +2577,6 @@ dialog.mk-open-sheet .mk-dialog-box::before {
 .mk-ppick-row:has(input:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 .mk-ppick-check { visibility: hidden; color: var(--color-primary); font-weight: 700; }
 .mk-ppick-row.is-on .mk-ppick-check { visibility: visible; }
-
-/* «Redes y WhatsApp» con botón flotante con texto (ver
-   `widgets::page_nodes`): en la tienda el bloque no ocupa lugar; solo se ve
-   el botón fijo en la esquina. */
-.mk-grid > .mk-node.mk-node-fixed {
-  grid-area: 1 / 1 / 2 / 2;
-  height: 0;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  overflow: visible;
-  contain: none;
-}
-.mk-node-fixed > * > .mk-social { background: none; border: 0; box-shadow: none; padding: 0; }
-
-/* Foto de la ficha en grande: al tocarla, el recuadro crece sobre la tienda
-   desenfocada. El diálogo ocupa toda la ventana y el recuadro toma la forma
-   de la foto (`--ar` la pone el `<img>` al cargar), sin franjas. */
-.mk-pzoom-open {
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: zoom-in;
-}
-dialog.mk-pzoom {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 1rem;
-  border: 0;
-  background: transparent;
-  overflow: hidden;
-  place-items: center;
-  cursor: zoom-out;
-}
-dialog.mk-pzoom[open] { display: grid; }
-dialog.mk-pzoom::backdrop {
-  background: rgb(0 0 0 / 0.55);
-  backdrop-filter: blur(6px);
-}
-.mk-pzoom-box {
-  --ar: 1;
-  position: relative;
-  width: min(100vw - 2rem, 1100px, (100dvh - 2rem) * var(--ar));
-  aspect-ratio: var(--ar);
-  overflow: hidden;
-  border-radius: var(--radius-box);
-  background: var(--color-base-200);
-  box-shadow: 0 30px 80px rgb(0 0 0 / 0.45);
-  cursor: default;
-}
-.mk-pzoom-box img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.mk-pzoom-x {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
-}
-@media (prefers-reduced-motion: no-preference) {
-  dialog.mk-pzoom[open] .mk-pzoom-box { animation: mk-pzoom-in 0.22s ease-out; }
-  dialog.mk-pzoom[open]::backdrop { animation: mk-pzoom-fade 0.22s ease-out; }
-}
-@keyframes mk-pzoom-in { from { transform: scale(0.6); opacity: 0; } }
-@keyframes mk-pzoom-fade { from { opacity: 0; } }
-
 /* Botón tocado antes de que la página esté viva (ver `KEEP_TAPS` en
    `web::shell`): un circulito mientras espera; el toque se repite solo. Va
    en un pseudo-elemento porque agregar un nodo rompería la hidratación; el
@@ -3750,9 +3030,7 @@ dialog.mk-wiz::backdrop {
 .mk-wiz-st.on .mk-wiz-sb b { border-color: var(--color-primary); color: var(--color-primary); box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-primary) 14%, transparent); }
 .mk-wiz-st.done .mk-wiz-sb b { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-content); }
 .mk-wiz dialog button:focus-visible,
-.mk-wiz button:focus-visible,
-.mk-wiz-opt:has(input:focus-visible),
-.mk-wiz-seg label:has(input:focus-visible) { outline: 3px solid color-mix(in oklab, var(--color-primary) 55%, white); outline-offset: 2px; }
+.mk-wiz button:focus-visible { outline: 3px solid color-mix(in oklab, var(--color-primary) 55%, white); outline-offset: 2px; }
 
 .mk-wiz-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0; }
 .mk-wiz-st:not(.on) .mk-wiz-sn { display: none; }
@@ -3846,23 +3124,7 @@ dialog.mk-wiz::backdrop {
 }
 .mk-wiz-eb { margin: 0 0 4px; font-size: 0.75rem; font-weight: 700; color: var(--color-primary); }
 .mk-wiz-h { margin: 0; font-size: 1.05rem; font-weight: 700; }
-.mk-wiz-h2 { margin: 0 0 2px; font-size: 0.9rem; font-weight: 700; }
 .mk-wiz-sub { margin: 0; font-size: 0.8rem; color: color-mix(in oklab, var(--color-base-content) 72%, transparent); }
-.mk-wiz-sep { border-top: 1px solid var(--color-base-300); padding-top: 16px; }
-.mk-wiz-lb { margin: 0 0 8px; font-size: 0.75rem; font-weight: 700; color: color-mix(in oklab, var(--color-base-content) 75%, transparent); }
-.mk-wiz-opts { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
-.mk-wiz-opt { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid var(--color-base-300); border-radius: 10px; cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s; }
-.mk-wiz-opt:hover { background: var(--color-base-200); }
-.mk-wiz-opt input, .mk-wiz-seg input { position: absolute; opacity: 0; pointer-events: none; }
-.mk-wiz-rd { display: grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid color-mix(in oklab, var(--color-base-content) 45%, transparent); color: transparent; transition: all 0.25s var(--wz-ease); }
-.mk-wiz-opt:has(input:checked) { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary); background: color-mix(in oklab, var(--color-primary) 7%, var(--color-base-100)); }
-.mk-wiz-opt:has(input:checked) .mk-wiz-rd { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-content); }
-.mk-wiz-opt b { display: block; font-size: 0.8125rem; }
-.mk-wiz-opt small { display: block; font-size: 0.72rem; color: color-mix(in oklab, var(--color-base-content) 72%, transparent); }
-.mk-wiz-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 10px; background: var(--color-base-200); }
-.mk-wiz-seg label { position: relative; padding: 7px 4px; border-radius: 8px; text-align: center; font-size: 0.78rem; cursor: pointer; color: color-mix(in oklab, var(--color-base-content) 72%, transparent); transition: background-color 0.25s, color 0.25s, box-shadow 0.25s; }
-.mk-wiz-seg label:has(input:checked) { background: var(--color-base-100); color: var(--color-base-content); font-weight: 700; box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
-.mk-wiz-tg { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.8125rem; }
 .mk-wiz-sw { position: relative; flex: none; width: 42px; height: 24px; border: 0; border-radius: 14px; background: color-mix(in oklab, var(--color-base-content) 25%, transparent); cursor: pointer; transition: background-color 0.25s; }
 .mk-wiz-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); transition: transform 0.3s var(--wz-ease); }
 .mk-wiz-sw[aria-checked="true"] { background: var(--color-primary); }
@@ -3882,7 +3144,8 @@ dialog.mk-wiz::backdrop {
 .mk-wiz-card ol { display: grid; gap: 12px; margin: 0 0 24px; padding: 0; list-style: none; }
 .mk-wiz-card li { display: flex; align-items: flex-start; gap: 14px; font-size: 0.95rem; opacity: 0; transform: translateY(10px); animation: mk-wiz-rise2 0.6s var(--wz-ease) forwards; animation-delay: calc(var(--k) * 140ms + 200ms); }
 @keyframes mk-wiz-rise2 { to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .mk-wiz-card li { animation: none; opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mk-wiz-card li { animation: none; opacity: 1; transform: none; }
+}
 .mk-wiz-card li b { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--color-primary); color: var(--color-primary-content); font-size: 0.8rem; }
 .mk-wiz-card li span { padding-top: 3px; }
 
@@ -3949,22 +3212,10 @@ dialog.mk-wiz::backdrop {
 }
 /* Beneficios sobre franja de color en estos temas. */
 .mk-store:is([data-theme="citrico"], [data-theme="brote"], [data-theme="sol"]) .mk-d1 .mk-benefits { background: var(--color-base-200); }
-/* Portada de cada tema. */
-.mk-store[data-theme="pulso"] .mk-d1 .mk-kicker { display: inline-block; padding: 0.35rem 0.65rem; border-radius: 999px; background: #e7f78b; color: #18233b; }
-.mk-store[data-theme="citrico"] .mk-d1 .mk-kicker { color: var(--color-primary); }
 .mk-store[data-theme="brisa"] .mk-d1 .mk-banner { border-radius: 24px; }
-.mk-store[data-theme="brisa"] .mk-d1 .mk-banner-img .mk-img { padding: 18px; border-radius: 32px; }
-.mk-store[data-theme="aura"] .mk-d1 .mk-banner-img { padding: 18px; }
-.mk-store[data-theme="aura"] .mk-d1 .mk-banner-img .mk-img { border-radius: 150px 150px 28px 28px; }
 .mk-store[data-theme="brote"] .mk-d1 .mk-banner { border-radius: 24px 4px; }
-.mk-store[data-theme="brote"] .mk-d1 .mk-banner-img .mk-img { border-radius: 110px 0 0 0; }
 .mk-store[data-theme="orbita"] .mk-d1 .mk-banner { border: 1px solid var(--mk-line); border-radius: 6px; }
-.mk-store[data-theme="orbita"] .mk-d1 .mk-banner.mk-has-img .mk-banner-img { grid-column: 1; }
-.mk-store[data-theme="orbita"] .mk-d1 .mk-banner.mk-has-img .mk-banner-body { grid-column: 2; border-left: 4px solid var(--color-primary); }
-.mk-store[data-theme="dalia"] .mk-d1 .mk-banner.mk-has-img .mk-banner-img { grid-column: 1; }
-.mk-store[data-theme="dalia"] .mk-d1 .mk-banner.mk-has-img .mk-banner-body { grid-column: 2; text-align: center; justify-self: center; }
 .mk-store[data-theme="cacao"] .mk-d1 .mk-banner { border: 1px solid var(--mk-line); border-radius: 0; }
-.mk-store[data-theme="tinta"] .mk-d1 .mk-banner.mk-has-img { grid-template-columns: 1.12fr 0.88fr; border-bottom: 2px solid var(--color-base-content); border-radius: 0; }
 .mk-store:is([data-theme="citrico"], [data-theme="sol"]) .mk-d1 .mk-banner { border-radius: 10px; }
 .mk-store[data-theme="pulso"] .mk-d1 .mk-banner { border-radius: 20px; }
 .mk-store[data-theme="noche"] .mk-d1 .mk-banner { border-radius: 10px; }
@@ -4762,7 +4013,6 @@ dialog.mk-open-center .mk-dialog-box {
 }
 .mk-co-h { margin: 0; font-size: 1.25rem; font-weight: 650; letter-spacing: -0.02em; outline: none; }
 .mk-co-sub { margin: 8px 0 18px; font-size: 0.875rem; color: color-mix(in oklab, var(--color-base-content) 65%, transparent); }
-.mk-co-paynote { margin: 14px 0 0; font-size: 0.8125rem; }
 .mk-co-main .input,
 .mk-co-main .select { height: 48px; border-radius: 10px; }
 .mk-co-opts { display: flex; flex-direction: column; gap: 8px; }
@@ -4858,4 +4108,5 @@ body:has(dialog[open]) .mk-cart-bar { display: none; }
 .mk-fd-toast.is-on { opacity: 1; transform: none; }
 .mk-fd-count.is-bump { animation: mk-bump 0.4s; }
 @keyframes mk-bump { 40% { transform: scale(1.35); } }
-@media (prefers-reduced-motion: reduce) { .mk-fd-count.is-bump { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mk-fd-count.is-bump { animation: none; }
+}

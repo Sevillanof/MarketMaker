@@ -26,34 +26,6 @@ pub enum CodeRequest {
     TooMany,
 }
 
-/// Resultado de escribir el código.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-pub enum CodeCheck {
-    /// Entró: ya tiene la sesión abierta. `next` es adónde ir.
-    In { next: String },
-    /// El código no es ese. Quedan `left` intentos.
-    Wrong { left: u32 },
-    /// Venció, se usó o se gastaron los intentos: hay que pedir otro.
-    Expired,
-}
-
-/// Qué pasa con el email que escribió en el primer paso de Entrar.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-pub enum EmailLookup {
-    /// No parece un email.
-    BadEmail,
-    /// No está en la lista de personas habilitadas (registro por invitación).
-    NotAllowed,
-    /// Ya tiene cuenta: pide la contraseña. No se dice el nombre ni si tiene
-    /// contraseña, para no contarle nada a quien prueba emails ajenos. Las
-    /// cuentas de antes, sin contraseña, eligen una con un código.
-    Existing,
-    /// Demasiadas consultas seguidas desde la misma conexión.
-    TooMany,
-    /// Es nuevo: crea su cuenta.
-    New,
-}
-
 /// Resultado de entrar con email y contraseña.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum PasswordSignIn {

@@ -1180,19 +1180,6 @@ pub async fn mark_team_invite_sent(pool: &PgPool, tenant: Uuid, email: &str) -> 
     Ok(())
 }
 
-/// El rol que tendrá `email` en la tienda: el de su invitación pendiente.
-pub async fn pending_team_role(
-    pool: &PgPool,
-    tenant: Uuid,
-    email: &str,
-) -> sqlx::Result<Option<String>> {
-    sqlx::query_scalar("SELECT role FROM team_invites WHERE tenant_id = $1 AND email = $2")
-        .bind(tenant)
-        .bind(email)
-        .fetch_optional(pool)
-        .await
-}
-
 /// Cambia el rol de alguien del equipo (nunca del dueño). `false` si no está.
 pub async fn set_team_role(
     pool: &PgPool,

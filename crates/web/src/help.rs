@@ -275,8 +275,6 @@ pub struct HelpRequest(pub RwSignal<Option<usize>>);
 /// el recorrido del editor.
 pub const FILM_PRODUCT: usize = 0;
 pub const FILM_PAYMENTS: usize = 1;
-#[allow(dead_code)]
-pub const FILM_ANDREANI: usize = 2;
 pub const FILM_EDITOR: usize = FIRST_EDITOR;
 
 /// El botón "?" (se agranda y dice "Ayuda" al pasar el mouse) y su ventana.

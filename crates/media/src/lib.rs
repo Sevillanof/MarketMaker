@@ -696,11 +696,6 @@ pub fn photo_folder(owner: &str, id: &str) -> String {
     format!("usuarios/{owner}/fotos/{id}")
 }
 
-/// La dirección pública del archivo principal de la foto `id`.
-pub fn main_url(id: &str) -> String {
-    format!("/media/{id}/{MAIN_WIDTH}.webp")
-}
-
 #[cfg(test)]
 mod tests {
     #[test]
