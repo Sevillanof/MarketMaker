@@ -302,15 +302,6 @@ pub fn role_rank(role: &str) -> u8 {
     }
 }
 
-/// Nombre del rol para mostrar.
-pub fn role_label(role: &str) -> &'static str {
-    match role {
-        "owner" => "Dueño",
-        "admin" => "Administrador",
-        _ => "Editor",
-    }
-}
-
 /// El email de invitación a un equipo, listo para editar antes de enviarlo.
 /// `has_account`: la persona ya tiene cuenta, así que solo entra.
 pub fn team_invite_text(store: &str, inviter: &str, has_account: bool) -> InviteText {

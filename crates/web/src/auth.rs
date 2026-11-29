@@ -13,7 +13,7 @@
 //! `.env.local`). Las dos cosas se releen en cada pedido.
 
 use domain::{
-    AccountInfo, CodeCheck, CodeRequest, Me, PasswordChange, PasswordSignIn, SetPassword,
+    AccountInfo, CodeRequest, Me, PasswordChange, PasswordSignIn, SetPassword,
 };
 use leptos::prelude::*;
 
@@ -348,42 +348,6 @@ pub async fn send_editor_link() -> Result<(), ServerFnError> {
         })
 }
 
-/// Paso 1: manda un código de 6 dígitos al email, si está habilitado.
-#[server]
-pub async fn request_code(email: String) -> Result<CodeRequest, ServerFnError> {
-    let Some(email) = domain::normalize_email(&email) else {
-        return Ok(CodeRequest::BadEmail);
-    };
-    if !is_allowed(&email) {
-        leptos::logging::log!(
-            "\n  {email} pidió un código pero no está en ALLOWED_EMAILS (hay {} habilitados). Agregalo en .env.local.\n",
-            allowed_emails().len()
-        );
-        return Ok(CodeRequest::NotAllowed);
-    }
-    if !may_ask_for_email() {
-        return Ok(CodeRequest::TooMany);
-    }
-    let pool = crate::server::pool()?;
-    match db::auth::create_login_code(&pool, &email)
-        .await
-        .map_err(crate::server::internal)?
-    {
-        Err(db::auth::TooMany) => Ok(CodeRequest::TooMany),
-        Ok(code) => {
-            // Sin RESEND_API_KEY (desarrollo), el código va a la terminal. En
-            // producción nunca se escribe en el registro.
-            if !emails_go_out() {
-                leptos::logging::log!("\n  Código para entrar de {email}: {code}\n");
-            }
-            if let Err(e) = crate::email::deliver(&crate::email::login_code(&email, &code)).await {
-                leptos::logging::log!("No pudimos mandar el código a {email}: {e}");
-            }
-            Ok(CodeRequest::Sent)
-        }
-    }
-}
-
 /// "¿La olvidaste?" o "Creá tu cuenta": manda por email un enlace para elegir
 /// la contraseña. Es la única forma de crear una cuenta: el enlace prueba que
 /// el email es de quien lo escribe.
@@ -425,42 +389,6 @@ pub async fn request_password_link(email: String) -> Result<CodeRequest, ServerF
                 leptos::logging::log!("No pudimos mandar el enlace a {email}: {e}");
             }
             Ok(CodeRequest::Sent)
-        }
-    }
-}
-
-/// Paso 2: revisa el código; si es correcto abre la sesión (cookie) y, si la
-/// tienda todavía no tiene dueño, esta persona pasa a serlo.
-#[server]
-pub async fn check_code(
-    email: String,
-    code: String,
-    next: String,
-) -> Result<CodeCheck, ServerFnError> {
-    let (Some(email), Some(code)) = (
-        domain::normalize_email(&email),
-        domain::normalize_code(&code),
-    ) else {
-        return Ok(CodeCheck::Wrong {
-            left: db::auth::CODE_ATTEMPTS as u32,
-        });
-    };
-    if !is_allowed(&email) || !may_try_code() {
-        return Ok(CodeCheck::Expired);
-    }
-    let pool = crate::server::pool()?;
-    let result = db::auth::check_login_code(&pool, &email, &code)
-        .await
-        .map_err(crate::server::internal)?;
-    match result {
-        db::auth::CodeResult::Wrong { left } => Ok(CodeCheck::Wrong { left }),
-        db::auth::CodeResult::Expired => Ok(CodeCheck::Expired),
-        db::auth::CodeResult::Ok { user_id } => {
-            // Una tienda sin dueño (la demo) queda de quien entra primero.
-            open_session(user_id).await?;
-            Ok(CodeCheck::In {
-                next: domain::safe_next(&next),
-            })
         }
     }
 }

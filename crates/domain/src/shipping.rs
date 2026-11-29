@@ -156,16 +156,6 @@ impl AndreaniService {
         AndreaniService::Bigger,
     ];
 
-    /// Cómo lo nombra Andreani en sus contratos y tarifas (ya normalizado).
-    pub fn api_name(self) -> &'static str {
-        match self {
-            AndreaniService::Home => "estándar",
-            AndreaniService::Branch => "sucursal",
-            AndreaniService::SameDay => "llega hoy",
-            AndreaniService::Bigger => "bigger",
-        }
-    }
-
     /// El servicio de un contrato o una tarifa de Andreani. Acepta los nombres
     /// de los contratos ("A domicilio", "A sucursal", "Llega hoy") y los de
     /// las tarifas ("estándar", "sucursal", "llega hoy", "bigger").

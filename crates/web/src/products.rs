@@ -398,24 +398,6 @@ pub async fn save_product(
     })
 }
 
-/// Muestra u oculta el producto en la tienda.
-#[server]
-pub async fn set_product_visible(
-    slug: String,
-    id: String,
-    visible: bool,
-) -> Result<(), ServerFnError> {
-    use crate::server::{internal, pool};
-    let tenant = server::require_store(&slug).await?;
-    if !db::products::set_visible(&pool()?, tenant.id, server::parse_id(&id)?, visible)
-        .await
-        .map_err(internal)?
-    {
-        return Err(ServerFnError::new("Ese producto ya no está en la tienda."));
-    }
-    Ok(())
-}
-
 #[server]
 pub async fn delete_product(slug: String, id: String) -> Result<(), ServerFnError> {
     use crate::server::{internal, pool};

@@ -363,11 +363,6 @@ pub fn safe_bg_image(url: &str) -> bool {
 pub const MAX_RADIUS: u8 = 48;
 /// Tamaño base de campos y selectores: mínimo, máximo y paso, en px.
 pub const SIZE_RANGE: (f32, f32, f32) = (3.0, 5.0, 0.5);
-/// Grosores de borde que se pueden elegir, en px.
-pub const BORDER_STEPS: [f32; 5] = [0.5, 1.0, 1.5, 2.0, 3.0];
-/// Opciones de esquina, en px.
-pub const RADIUS_STEPS: [u8; 5] = [0, 4, 8, 16, 32];
-
 fn rem(px: f32) -> String {
     format!("{}rem", px / 16.0)
 }
