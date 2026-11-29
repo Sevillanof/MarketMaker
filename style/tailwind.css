@@ -4596,9 +4596,9 @@ dialog.mk-open-center .mk-dialog-box {
 .mk-cd-x:hover { background: var(--color-base-200); color: var(--color-base-content); }
 .mk-cd-var { margin: 4px 0 0; font-size: 0.875rem; color: color-mix(in oklab, var(--color-base-content) 62%, transparent); }
 .mk-cd-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
-.mk-cd-line .mk-line-total { font-size: 0.9375rem; font-weight: 700; white-space: nowrap; }
+.mk-cd-line .mk-line-total { font-size: 1.1875rem; font-weight: 700; white-space: nowrap; }
 .mk-cd-foot { flex: none; padding: 16px 20px max(20px, env(safe-area-inset-bottom)); border-top: 1px solid var(--color-base-300); }
-.mk-cd-foot .mk-cd-total { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0 16px; padding-top: 12px; border-top: 1px solid var(--color-base-300); font-size: 1.125rem; font-weight: 800; white-space: nowrap; }
+.mk-cd-foot .mk-cd-total { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0 16px; padding-top: 12px; border-top: 1px solid var(--color-base-300); font-size: 1.375rem; font-weight: 800; white-space: nowrap; }
 .mk-cd-cta { min-height: 48px; border-radius: 8px; font-size: 0.8125rem; font-weight: 700; }
 .mk-cd-more { min-height: 44px; margin-top: 4px; font-size: 0.8125rem; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .mk-cd-title h3 { font-family: inherit; }
