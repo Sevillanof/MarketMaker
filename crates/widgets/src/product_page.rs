@@ -502,12 +502,6 @@ pub fn VariantBuy(
                                 cart.add(&id, q);
                                 qty.set(1);
                                 added.set(true);
-                                let which = domain::variant_label(&pick.color.get_untracked(), &pick.size.get_untracked());
-                                notice.set(Some(if which.is_empty() {
-                                    format!("Agregaste {q} al carrito")
-                                } else {
-                                    format!("Agregaste {q} al carrito · {which}")
-                                }));
                                 set_timeout(move || added.set(false), std::time::Duration::from_millis(2000));
                             }
                         }

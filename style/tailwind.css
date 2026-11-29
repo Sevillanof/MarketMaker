@@ -4051,7 +4051,7 @@ dialog.mk-wiz::backdrop {
 .nw-benefit small { font-size: calc(0.6875rem * var(--nw-s) * var(--mk-r-subtitle, 1)); }
 .nw-testimonial small { font-size: calc(0.75rem * var(--nw-s) * var(--mk-r-subtitle, 1)); }
 .nw-product p { font-size: calc(0.6875rem * var(--nw-s) * var(--mk-r-subtitle, 1)); }
-.nw-product h5 { font-size: calc(0.8125rem * var(--nw-s) * var(--mk-r-product, 1)); }
+.nw-product h5 { font-size: calc(1rem * var(--nw-s) * var(--mk-r-product, 1)); }
 .nw-category-label { font-size: calc(0.875rem * var(--nw-s) * var(--mk-r-product, 1)); }
 .nw-story-copy p,
 .nw-faq summary,
@@ -4826,3 +4826,36 @@ dialog.mk-open-center .mk-dialog-box {
   .mk-co-btn { width: 100%; margin-left: 0 !important; }
 }
 body:has(.mk-co-back) { overflow: hidden; }
+
+/* Tarjeta de producto: el selector de cantidad queda en el lugar del botón
+   «Agregar al carrito» (abajo a la derecha), no centrado. */
+.nw-purchase-row .mk-qty.mk-cart-add { align-self: flex-end; margin: 0; width: max-content; min-width: 96px; }
+/* Con una ventana abierta, la barra del carrito de atrás no se muestra: el
+   aviso va junto al botón del carrito de la ficha. */
+body:has(dialog[open]) .mk-cart-bar { display: none; }
+.mk-fd-cartwrap { position: relative; display: inline-flex; flex: none; }
+.mk-fd-toast {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  white-space: nowrap;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.25);
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition: opacity 0.18s, transform 0.18s;
+}
+.mk-fd-toast.is-on { opacity: 1; transform: none; }
+.mk-fd-count.is-bump { animation: mk-bump 0.4s; }
+@keyframes mk-bump { 40% { transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) { .mk-fd-count.is-bump { animation: none; } }
