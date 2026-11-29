@@ -266,6 +266,35 @@ pub fn PageSkeleton() -> impl IntoView {
     }
 }
 
+/// Skeleton de «Finalizar compra»: la misma ventana que la pantalla real
+/// (título, tres pasos, el pedido a la izquierda sobre otro fondo, el paso a
+/// la derecha y el pie con los dos botones).
+#[component]
+pub fn CheckoutSkeleton() -> impl IntoView {
+    view! {
+        <div class="mk-co-back" aria-busy="true" aria-label="Cargando">
+            <div class="mk-co">
+                <div class="mk-co-head"><Skeleton class="h-5 w-40"/><Skeleton class="size-9 rounded-full"/></div>
+                <div class="mk-co-steps">
+                    <Skeleton class="h-6 w-24 rounded-full"/><Skeleton class="h-6 w-24 rounded-full"/><Skeleton class="h-6 w-24 rounded-full"/>
+                </div>
+                <div class="mk-co-body">
+                    <div class="mk-co-sum">
+                        <Skeleton class="h-4 w-20"/>
+                        <div class="flex gap-3"><Skeleton class="size-12 shrink-0"/><div class="flex flex-1 flex-col gap-2"><Skeleton class="h-3.5 w-4/5"/><Skeleton class="h-3 w-1/2"/><Skeleton class="h-3.5 w-1/4"/></div></div>
+                        <div class="mt-auto flex flex-col gap-2"><Skeleton class="h-3.5 w-full"/><Skeleton class="h-3.5 w-full"/><Skeleton class="h-6 w-full"/></div>
+                    </div>
+                    <div class="mk-co-main">
+                        <Skeleton class="h-6 w-48"/><Skeleton class="h-3.5 w-64 max-w-full"/>
+                        <Skeleton class="h-12 w-full"/><Skeleton class="h-12 w-full"/><Skeleton class="h-12 w-full"/>
+                    </div>
+                </div>
+                <div class="mk-co-foot"><Skeleton class="h-11 w-32"/><Skeleton class="h-11 w-44"/></div>
+            </div>
+        </div>
+    }
+}
+
 /// Skeleton de la ventana Reportes: la lista a la izquierda (número, estado y
 /// dos líneas), el detalle a la derecha (captura, texto y datos) y, abajo, la
 /// fila de botones de estado, con las mismas medidas que la ventana real.
