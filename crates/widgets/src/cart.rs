@@ -991,7 +991,7 @@ pub fn CartDrawer(#[prop(optional)] in_checkout: bool) -> impl IntoView {
                         {free_goal.map(|goal| view! { <FreeShippingBar cart goal/> })}
                         <div class="flex justify-between text-sm text-base-content/75"><span>"Subtotal"</span><span>{move || format_price(cart.total_cents())}</span></div>
                         <div class="mt-1 flex justify-between text-sm text-base-content/75"><span>"Envío"</span><span>{shipping_hint()}</span></div>
-                        <div class="mk-cd-total"><span>"Total estimado"</span><span>{move || format_price(cart.total_cents())}</span></div>
+                        <div class="mk-cd-total"><span>"Total"</span><span>{move || format_price(cart.total_cents())}</span></div>
                         {if in_checkout {
                             view! {
                                 <button type="button" class="btn btn-primary btn-block mk-cd-cta" on:click=move |_| close()>"Seguir con la compra"</button>
