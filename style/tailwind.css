@@ -4717,7 +4717,7 @@ dialog.mk-open-center .mk-dialog-box {
 .mk-co-sum-h { margin: 0 0 14px; font-size: 0.9375rem; font-weight: 700; }
 .mk-co-sum-scroll { flex: 1; min-height: 0; overflow: auto; }
 .mk-co-lines { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
-.mk-co-line { display: flex; gap: 12px; }
+.mk-co-line { display: flex; align-items: center; gap: 12px; }
 .mk-co-thumb { flex: none; width: 48px; height: 48px; overflow: hidden; border-radius: 4px; }
 .mk-co-line-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.8125rem; }
 .mk-co-line-txt strong { font-weight: 650; overflow-wrap: anywhere; }

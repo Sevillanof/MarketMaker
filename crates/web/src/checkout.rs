@@ -1472,13 +1472,6 @@ fn Checkout(view: PageView, info: CheckoutInfo) -> impl IntoView {
                                     _ => view! {
                                         <h2 id="step-3" tabindex="-1" class="mk-co-h mk-h">"Elegí cómo pagar"</h2>
                                         <PayChoice f methods=methods.get_value() errors/>
-                                        <p class="mk-co-sub mk-co-paynote">
-                                            {move || match f.pay.get() {
-                                                domain::PayMethod::MercadoPago => "Te llevamos a Mercado Pago para pagar.",
-                                                domain::PayMethod::Transfer => "Al confirmar te mostramos adónde transferir.",
-                                                domain::PayMethod::Coordinate => "La tienda te escribe por WhatsApp para acordar el pago.",
-                                            }}
-                                        </p>
                                         <CouponBox cart f id="f-coupon"/>
                                         {move || problem.get().map(|m| view! {
                                             <p role="alert" class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-error">
@@ -1868,8 +1861,6 @@ fn PayChoice(
                     P::Coordinate => "La tienda se comunica para acordar el pago.",
                     _ => detail,
                 };
-                let off = (kind == P::Transfer && f.transfer_off > 0)
-                    .then(|| view! { <span class="mk-co-opt-price is-free">{format!("{} % de descuento", f.transfer_off)}</span> });
                 view! {
                     <label class="mk-co-opt">
                         <input type="radio" name="pay" class="radio radio-sm" id=format!("f-pay-{i}")
@@ -1882,7 +1873,6 @@ fn PayChoice(
                             <strong>{title}</strong>
                             <span class="mk-co-opt-sub">{detail}</span>
                         </span>
-                        {off}
                     </label>
                 }
             }).collect_view()}
@@ -2052,7 +2042,6 @@ fn MobileSummary(cart: Cart, f: Fields, d: DeliverySettings) -> impl IntoView {
             </summary>
             <div class="mk-co-msum-in">
                 <OrderLines cart/>
-                <button type="button" class="mk-co-link" on:click=move |_| cart.open.set(true)>"Cambiar productos"</button>
                 <Totals cart f d/>
             </div>
         </details>
@@ -2067,7 +2056,6 @@ fn Summary(cart: Cart, f: Fields, d: DeliverySettings) -> impl IntoView {
             <h2 class="mk-co-sum-h">"Tu pedido"</h2>
             <div class="mk-co-sum-scroll">
                 <OrderLines cart/>
-                <button type="button" class="mk-co-link" on:click=move |_| cart.open.set(true)>"Cambiar productos"</button>
             </div>
             <Totals cart f d/>
         </aside>
