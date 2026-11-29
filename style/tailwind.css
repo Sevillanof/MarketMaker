@@ -4612,3 +4612,7 @@ dialog.mk-open-center .mk-dialog-box {
 .mk-cd-line .mk-line-total { margin-left: auto; }
 .mk-cd-foot .flex.justify-between { gap: 12px; }
 .mk-cd-foot .flex.justify-between > span { white-space: nowrap; }
+@media (max-width: 320px) {
+  .mk-cd-foot { padding-inline: 14px; }
+  .mk-cd-foot .flex.justify-between { font-size: 12px; gap: 8px; }
+}
