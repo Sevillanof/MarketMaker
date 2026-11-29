@@ -188,6 +188,32 @@ pub fn ProductDialog(
     let box_ref = NodeRef::<Div>::new();
     let products = StoredValue::new(products);
     let cart = use_context::<Cart>().filter(|_| !editing);
+    // Aviso «Agregaste N al carrito» junto al botón del carrito de la ficha.
+    let toast = RwSignal::new(None::<String>);
+    if let Some(cart) = cart {
+        let prev = StoredValue::new(None::<u32>);
+        let token = StoredValue::new(0u32);
+        Effect::new(move |_| {
+            if !cart.ready.get() {
+                return;
+            }
+            let n = cart.count();
+            if let Some(p) = prev.get_value().filter(|p| n > *p) {
+                toast.set(Some(format!("Agregaste {} al carrito", n - p)));
+                token.update_value(|t| *t = t.wrapping_add(1));
+                let mine = token.get_value();
+                set_timeout(
+                    move || {
+                        if token.try_get_value() == Some(mine) {
+                            _ = toast.try_set(None);
+                        }
+                    },
+                    std::time::Duration::from_millis(2500),
+                );
+            }
+            prev.set_value(Some(n));
+        });
+    }
     let open_class = match modal.open.as_str() {
         "drawer" => "mk-open-drawer",
         "sheet" => "mk-open-sheet",
@@ -227,17 +253,7 @@ pub fn ProductDialog(
                 // queda abierta) y cerrar.
                 <header class="mk-fd-head">
                     <h2>"Detalle del producto"</h2>
-                    {cart.map(|cart| view! {
-                        <button type="button" class="mk-fd-cart" aria-haspopup="dialog"
-                            aria-label=move || match cart.count() {
-                                0 => "Ver carrito, vacío".to_string(),
-                                n => format!("Ver carrito, {}", cart::products_label(n)),
-                            }
-                            on:click=move |_| cart.open.set(true)>
-                            <cart::BagIcon class="h-5 w-5"/>
-                            <span class="mk-fd-count">{move || cart.count()}</span>
-                        </button>
-                    })}
+                    {cart.map(|cart| view! { <FichaCartButton cart toast/> })}
                     <form method="dialog">
                         <button class="mk-fd-close" aria-label="Cerrar">
                             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -1666,4 +1682,27 @@ pub fn open_from_query(open: RwSignal<Option<String>>) {
             (None, _) => edit_url(false, |p| p.delete("ver")),
         }
     });
+}
+
+/// Botón del carrito del encabezado de la ficha, con el aviso de «Agregaste N
+/// al carrito» debajo. Va aparte para no hacer más profundo el tipo de la ficha.
+#[component]
+fn FichaCartButton(cart: Cart, toast: RwSignal<Option<String>>) -> impl IntoView {
+    view! {
+        <span class="mk-fd-cartwrap">
+            <button type="button" class="mk-fd-cart" aria-haspopup="dialog"
+                aria-label=move || match cart.count() {
+                    0 => "Ver carrito, vacío".to_string(),
+                    n => format!("Ver carrito, {}", cart::products_label(n)),
+                }
+                on:click=move |_| cart.open.set(true)>
+                <cart::BagIcon class="h-5 w-5"/>
+                <span class="mk-fd-count" class:is-bump=move || toast.with(Option::is_some)>{move || cart.count()}</span>
+            </button>
+            <span class="mk-fd-toast" role="status" aria-live="polite" class:is-on=move || toast.with(Option::is_some)>
+                {move || toast.get().map(|t| view! { <span aria-hidden="true">"✓"</span>{t} })}
+            </span>
+        </span>
+    }
+    .into_any()
 }
