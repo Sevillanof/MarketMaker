@@ -4825,3 +4825,4 @@ dialog.mk-open-center .mk-dialog-box {
   .mk-co-foot { flex-direction: column-reverse; align-items: stretch; }
   .mk-co-btn { width: 100%; margin-left: 0 !important; }
 }
+body:has(.mk-co-back) { overflow: hidden; }
