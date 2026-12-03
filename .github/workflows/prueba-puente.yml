@@ -1,0 +1,59 @@
+# Prueba (no para main): corre la app real en GitHub y prueba el puente window.agent.
+name: Prueba del puente para agentes
+
+on:
+  pull_request:
+    paths:
+      - public/js/agent-bridge.js
+      - .github/prueba-puente/**
+      - .github/workflows/prueba-puente.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pw
+          POSTGRES_DB: marketmaker
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:pw@127.0.0.1:5432/marketmaker
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Rust
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          cache-on-failure: true
+      - name: cargo-leptos
+        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
+        with:
+          tool: cargo-leptos
+      - name: Compilar
+        run: cargo leptos build --release --split
+      - name: Arrancar la app
+        run: |
+          REGISTRO_ABIERTO=true LEPTOS_ENV=PROD LEPTOS_SITE_ADDR=127.0.0.1:3000 \
+          LEPTOS_SITE_ROOT=target/site LEPTOS_OUTPUT_NAME=marketplace \
+          nohup target/release/server > server.log 2>&1 &
+          for i in $(seq 1 40); do curl -sf http://127.0.0.1:3000/entrar >/dev/null && break; sleep 2; done
+          tail -5 server.log
+      - name: Probar
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.52 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          cd "$GITHUB_WORKSPACE" && NODE_PATH=/tmp/pw/node_modules node .github/prueba-puente/probar.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: prueba-puente
+          path: |
+            prueba-salida
+            server.log
