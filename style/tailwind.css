@@ -839,11 +839,6 @@ dialog .mk-grid,
     flex: none;
     aspect-ratio: 4 / 3;
   }
-  /* Lo mismo en las tarjetas Completa y Limpia (ver `widgets::product_page`). */
-  .mk-pgrid .mk-cphoto {
-    flex: none;
-    aspect-ratio: 4 / 5;
-  }
 }
 
 /* Imágenes: skeleton mientras cargan (ver `ui::Image` y `ui::Picture`).
@@ -2308,50 +2303,9 @@ dialog.mk-open-sheet .mk-dialog-box::before {
 @keyframes mk-drawer-in { from { transform: translateX(40px); opacity: 0; } }
 @keyframes mk-sheet-in { from { transform: translateY(40px); opacity: 0; } }
 
-/* Tarjeta de producto «Completa» (ver `widgets::product_page::FullCard`):
-   sin borde, foto redondeada y renglones de precio, transferencia y cuotas. */
 /* Una tarjeta sin colores ni talles guarda ese renglón cuando otra del mismo
    bloque sí los muestra: las fotos de la fila quedan del mismo alto. */
 .mk-look:has(.mk-cdots) .mk-cdots-none { display: block; }
-.mk-cfull .mk-cfull-tr { color: color-mix(in oklab, var(--color-success) 70%, var(--color-base-content)); }
-.mk-d2 .mk-cfull { border: 2px solid var(--mk-c); padding: 0.4rem; }
-.mk-d3 .mk-cfull { background: var(--mk-soft); padding: 0.4rem; }
-.mk-d4 .mk-cfull { background: var(--mk-c); color: var(--mk-cc); padding: 0.4rem; }
-.mk-d4 .mk-cfull .mk-cfull-tr { color: inherit; }
-.mk-d5 .mk-cfull .mk-cfull-price { color: var(--mk-ink); }
-.mk-cfull-cat { display: none; }
-
-/* Tarjeta «Limpia con Agregar» (ver `widgets::product_page::CleanCard`):
-   blanca, redondeada, sin borde, con «Agregar» en una pastilla. */
-.mk-cclean { background: var(--color-base-100); border-radius: calc(var(--radius-box) * 1.4); box-shadow: 0 1px 2px rgb(0 0 0 / 0.04); }
-.mk-cclean-tag {
-  font-size: 0.7rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 999px;
-  background: color-mix(in oklab, var(--color-base-200) 85%, var(--color-base-content));
-  color: var(--color-base-content);
-}
-/* «+» redondo que se estira a «+ Añadir» al pasar el mouse o con el teclado
-   (y a «✓ Listo» al agregar). El ancho va de 2rem a `auto` con
-   `interpolate-size`; donde no existe, salta sin animación. */
-.mk-cclean-add {
-  flex: none; gap: 0; border-radius: 999px; border: 0;
-  --btn-color: var(--color-primary); --btn-fg: var(--color-primary-content);
-  interpolate-size: allow-keywords;
-  width: 2rem; min-width: 2rem; padding: 0 0.55rem; justify-content: flex-start;
-  overflow: hidden; white-space: nowrap;
-}
-.mk-cclean-icon { font-size: 1.25rem; line-height: 1; width: 0.9rem; text-align: center; flex: none; }
-.mk-cclean-txt { opacity: 0; margin-left: 0; }
-.mk-cclean-add:is(:hover, :focus-visible, .is-on) { width: auto; padding-right: 0.85rem; }
-.mk-cclean-add:is(:hover, :focus-visible, .is-on) .mk-cclean-txt { opacity: 1; margin-left: 0.35rem; }
-@media (prefers-reduced-motion: no-preference) {
-  .mk-cclean-add { transition: width 0.2s ease, padding 0.2s ease; }
-  .mk-cclean-txt { transition: opacity 0.15s ease, margin 0.2s ease; }
-}
-.mk-d2 .mk-cclean { border: 2px solid var(--mk-c); }
-.mk-d3 .mk-cclean { background: var(--mk-soft); }
-.mk-d4 .mk-cclean { background: var(--mk-c); color: var(--mk-cc); }
-.mk-d4 .mk-cclean-add { --btn-color: var(--mk-cc); --btn-fg: var(--mk-c); }
-.mk-d1 .mk-cclean-add, .mk-d3 .mk-cclean-add, .mk-d5 .mk-cclean-add { --btn-color: var(--mk-c, var(--color-base-content)); --btn-fg: var(--mk-cc, var(--color-base-100)); }
 
 /* Corazón de favoritos (ver `widgets::FavoriteHeart`) y el globito para
    entrar cuando todavía no hay sesión (ver `web::buyer_ui::FavoritePrompt`). */
@@ -2502,10 +2456,6 @@ dialog.mk-open-sheet .mk-dialog-box::before {
   .mk-pgrid-few .mk-card-img {
     flex: none;
     aspect-ratio: 4 / 3;
-  }
-  .mk-pgrid-few .mk-cphoto {
-    flex: none;
-    aspect-ratio: 4 / 5;
   }
 }
 
@@ -3221,32 +3171,6 @@ dialog.mk-wiz::backdrop {
 .mk-store[data-theme="noche"] .mk-d1 .mk-banner { border-radius: 10px; }
 .mk-store[data-theme="aura"] .mk-d1 .mk-banner { border-radius: 14px; }
 
-/* Tarjetas de producto de los 12 temas (maqueta): foto con la esquina del
-   tema, nombre, categoría, precio y cuotas; sin botón (la tarjeta abre la
-   ficha, que sí tiene «Agregar al carrito»). Cada tema elige su superficie. */
-.mk-store:is([data-theme="linea"], [data-theme="pulso"], [data-theme="noche"], [data-theme="brisa"], [data-theme="tinta"], [data-theme="citrico"], [data-theme="aura"], [data-theme="brote"], [data-theme="orbita"], [data-theme="dalia"], [data-theme="cacao"], [data-theme="sol"]) {
-  .mk-d1 .mk-cfull { background: transparent; border: 0; border-radius: var(--radius-box); }
-  .mk-d1 .mk-cfull .mk-cphoto { background: var(--color-base-200); }
-  .mk-d1 .mk-cfull > div:last-child { padding: 0.75rem 0 0; gap: 0; }
-  .mk-d1 .mk-cfull .mk-sub { font-family: var(--mk-body, inherit); font-size: 0.8125rem; line-height: 1.3; font-weight: 600; }
-  .mk-d1 .mk-cfull .mk-cfull-cat { display: block; margin-top: 0.25rem; color: var(--mk-muted); font-size: 0.6875rem; }
-  .mk-d1 .mk-cfull .mk-cfull-price { margin-top: 0.45rem; font-size: 0.8125rem; }
-  .mk-d1 .mk-cfull > div:last-child > p:not(.mk-cfull-price, .mk-cfull-cat) { color: var(--mk-muted); font-size: 0.6875rem; opacity: 1; }
-  .mk-d1 .mk-cfull .mk-cart-add { display: none; }
-}
-/* Superficie de la tarjeta según el tema. */
-.mk-store:is([data-theme="pulso"], [data-theme="brisa"], [data-theme="citrico"], [data-theme="sol"], [data-theme="orbita"], [data-theme="cacao"]) .mk-d1 .mk-cfull { background: var(--mk-panel); padding: 0.45rem; }
-.mk-store:is([data-theme="pulso"], [data-theme="citrico"], [data-theme="sol"], [data-theme="orbita"]) .mk-d1 .mk-cfull { border: 1px solid var(--mk-line); }
-.mk-store[data-theme="pulso"] .mk-d1 .mk-cfull { box-shadow: 0 5px 0 #dce2fb; }
-.mk-store[data-theme="orbita"] .mk-d1 .mk-cfull { padding: 0; }
-.mk-store[data-theme="orbita"] .mk-d1 .mk-cfull > div:last-child { padding: 0.75rem; }
-.mk-store[data-theme="cacao"] .mk-d1 .mk-cfull { border-bottom: 2px solid var(--color-primary); padding: 0; border-radius: 0; }
-.mk-store[data-theme="cacao"] .mk-d1 .mk-cfull > div:last-child { padding: 0.75rem; }
-.mk-store[data-theme="tinta"] .mk-d1 .mk-cfull { border-top: 2px solid var(--color-base-content); padding-top: 0.5rem; }
-.mk-store:is([data-theme="brote"], [data-theme="dalia"]) .mk-d1 .mk-cfull > div:last-child { padding-bottom: 0.75rem; border-bottom: 1px solid var(--mk-line); }
-.mk-store[data-theme="aura"] .mk-d1 .mk-cfull > div:last-child { text-align: center; }
-.mk-store[data-theme="aura"] .mk-d1 .mk-cfull .mk-cfull-price { justify-content: center; }
-.mk-store:is([data-theme="noche"], [data-theme="cacao"]) .mk-d1 .mk-cfull .mk-cfull-price { color: var(--color-primary); }
 .mk-store[data-theme="brote"] .mk-d1 .mk-cat { border-radius: 45% 45% 8px 8px; }
 
 /* Historia, cita, preguntas y pie de los 12 temas. */

@@ -610,19 +610,6 @@ pub fn ProductGridWidget(
 #[component]
 pub fn ProductCard(product: Product, show_price: bool) -> impl IntoView {
     let look = use_context::<domain::CardOptions>().unwrap_or_default();
-    match look.card.as_str() {
-        "full" => return product_page::FullCard(product, show_price, &look).into_any(),
-        "clean" => {
-            return product_page::CleanCard(
-                product,
-                show_price,
-                look.card_favorite,
-                look.card_colors,
-            )
-            .into_any()
-        }
-        _ => {}
-    }
     let open = use_context::<OpenProduct>();
     let id = product.id.clone();
     let name = product.name.clone();

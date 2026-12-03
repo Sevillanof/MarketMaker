@@ -234,15 +234,6 @@ impl Default for ProductGridProps {
 /// inspector las edita como cualquier otro campo.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct CardOptions {
-    /// `""` clásica, `full` completa, `clean` limpia con Agregar.
-    #[serde(default)]
-    pub card: String,
-    /// En la completa: el precio con transferencia (de Cobros).
-    #[serde(default = "yes")]
-    pub card_transfer: bool,
-    /// En la completa: las cuotas sin interés (de Cobros).
-    #[serde(default = "yes")]
-    pub card_installments: bool,
     /// El corazón para guardar el producto en favoritos (en las tarjetas y la ficha).
     #[serde(default = "yes")]
     pub card_favorite: bool,
@@ -254,9 +245,6 @@ pub struct CardOptions {
 impl Default for CardOptions {
     fn default() -> Self {
         Self {
-            card: String::new(),
-            card_transfer: true,
-            card_installments: true,
             card_favorite: true,
             card_colors: true,
         }
