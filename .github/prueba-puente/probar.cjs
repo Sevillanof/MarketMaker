@@ -11,12 +11,27 @@ const BRIDGE = fs.readFileSync('public/js/agent-bridge.js', 'utf8');
   await ctx.addInitScript(BRIDGE);
   const p = await ctx.newPage();
   const log = (k, v) => { console.log(k, typeof v === 'string' ? v : JSON.stringify(v)); fs.appendFileSync(OUT + '/log.txt', k + ' ' + JSON.stringify(v) + '\n'); };
-  for (const [name, url] of [['entrar', '/entrar?crear'], ['editor', '/editor']]) {
-    await p.goto(BASE + url, { waitUntil: 'networkidle' }).catch((e) => log('goto-error', e.message));
-    await p.waitForTimeout(2500);
+  const snap = async (name) => {
+    await p.waitForTimeout(2000);
     log(name + '-url', p.url());
     log(name + '-snapshot', await p.evaluate(() => window.agent && window.agent.snapshot()).catch((e) => e.message));
     await p.screenshot({ path: `${OUT}/${name}.png` });
-  }
+  };
+  const EMAIL = 'prueba@example.com';
+  try {
+    await p.goto(BASE + '/entrar?crear', { waitUntil: 'networkidle' });
+    await p.getByLabel('Email').fill(EMAIL);
+    await p.getByRole('button', { name: 'Mandarme el enlace' }).click();
+    await p.waitForTimeout(2500);
+    await snap('1-enlace-pedido');
+    const sl = fs.readFileSync('server.log', 'utf8');
+    const m = sl.match(/Enlace para elegir contraseña de \S+: (\S+)/);
+    log('enlace', m ? m[1] : 'NO ENCONTRADO');
+    if (m) {
+      await p.goto(m[1].replace(/^https?:\/\/[^/]+/, BASE), { waitUntil: 'networkidle' });
+      await snap('2-elegir-clave');
+    }
+  } catch (e) { log('error', e.message); }
+  log('server-log-cola', fs.readFileSync('server.log', 'utf8').slice(-1500));
   await b.close();
 })();
