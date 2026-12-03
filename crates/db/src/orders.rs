@@ -1,6 +1,7 @@
 //! Compras: los ajustes de entrega de cada tienda y sus pedidos.
 
 use domain::{Delivery, DeliverySettings, Order, OrderItem, OrderStatus};
+use crate::stock;
 use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
 
@@ -168,88 +169,17 @@ pub async fn create(pool: &PgPool, tenant: Uuid, o: &NewOrder<'_>) -> sqlx::Resu
     let attempt = o.status == OrderStatus::PendingPayment;
     // El cupón cuenta un uso al guardar el pedido; un intento de pago online
     // solo revisa que siga sirviendo (cuenta cuando se paga).
-    if !coupon_code.is_empty() {
-        let ok = if attempt {
-            sqlx::query(
-                "SELECT 1 FROM coupons WHERE tenant_id = $1 AND code = $2 AND active
-                 AND (max_uses IS NULL OR uses < max_uses)",
-            )
-        } else {
-            sqlx::query(
-                "UPDATE coupons SET uses = uses + 1 WHERE tenant_id = $1 AND code = $2 AND active
-                 AND (max_uses IS NULL OR uses < max_uses)",
-            )
-        }
-        .bind(tenant)
-        .bind(coupon_code)
-        .execute(&mut *tx)
-        .await?;
-        if ok.rows_affected() == 0 {
-            tx.rollback().await?;
-            return Ok(Created::CouponGone);
-        }
+    if !coupon_code.is_empty() && !stock::coupon_reserve(&mut tx, tenant, coupon_code, attempt).await? {
+        tx.rollback().await?;
+        return Ok(Created::CouponGone);
     }
     for item in o.items {
-        let Ok(product) = Uuid::parse_str(&item.product_id) else {
-            continue;
-        };
-        if item.is_variant() {
-            if let Err(left) = move_variant(
-                &mut tx,
-                tenant,
-                product,
-                item,
-                -i64::from(item.qty),
-                true,
-                attempt,
-            )
-            .await?
-            {
-                tx.rollback().await?;
-                return Ok(Created::Short {
-                    name: item.name.clone(),
-                    left,
-                });
-            }
-            continue;
-        }
-        // Solo baja si alcanza; la fila queda bloqueada hasta el final, así
-        // dos compras a la vez no se llevan la misma unidad.
-        let done = if attempt {
-            sqlx::query(
-                "SELECT 1 FROM products
-                 WHERE tenant_id = $1 AND id = $2 AND (stock IS NULL OR stock >= $3)",
-            )
-            .bind(tenant)
-            .bind(product)
-            .bind(item.qty as i32)
-            .execute(&mut *tx)
-            .await?
-        } else {
-            sqlx::query(
-                "UPDATE products SET stock = stock - $3
-                 WHERE tenant_id = $1 AND id = $2 AND stock IS NOT NULL AND stock >= $3",
-            )
-            .bind(tenant)
-            .bind(product)
-            .bind(item.qty as i32)
-            .execute(&mut *tx)
-            .await?
-        };
-        if done.rows_affected() == 0 {
-            let left: Option<Option<i32>> =
-                sqlx::query_scalar("SELECT stock FROM products WHERE tenant_id = $1 AND id = $2")
-                    .bind(tenant)
-                    .bind(product)
-                    .fetch_optional(&mut *tx)
-                    .await?;
-            if let Some(Some(left)) = left {
-                tx.rollback().await?;
-                return Ok(Created::Short {
-                    name: item.name.clone(),
-                    left: left.max(0) as u32,
-                });
-            }
+        if let Err(short) = stock::reserve(&mut tx, tenant, item, attempt).await? {
+            tx.rollback().await?;
+            return Ok(Created::Short {
+                name: short.name,
+                left: short.left,
+            });
         }
     }
     // El UPDATE bloquea la fila de la tienda: dos compras a la vez no
@@ -294,52 +224,6 @@ pub async fn create(pool: &PgPool, tenant: Uuid, o: &NewOrder<'_>) -> sqlx::Resu
         id,
         number: number.unwrap_or(0),
     })
-}
-
-/// Suma `delta` unidades (negativo: resta) a la combinación de color y
-/// talle de `item`, y deja el stock del producto en la suma. Con `strict`,
-/// si no alcanzan no cambia nada y devuelve las que quedan; con `check`,
-/// solo revisa. Una combinación que el dueño ya borró se ignora. La fila
-/// queda bloqueada hasta el final de la transacción.
-async fn move_variant(
-    tx: &mut sqlx::PgConnection,
-    tenant: Uuid,
-    product: Uuid,
-    item: &OrderItem,
-    delta: i64,
-    strict: bool,
-    check: bool,
-) -> sqlx::Result<Result<(), u32>> {
-    let row: Option<sqlx::types::Json<domain::Variants>> = sqlx::query_scalar(
-        "SELECT variants FROM products WHERE tenant_id = $1 AND id = $2 FOR UPDATE",
-    )
-    .bind(tenant)
-    .bind(product)
-    .fetch_optional(&mut *tx)
-    .await?;
-    let Some(sqlx::types::Json(mut v)) = row else {
-        return Ok(Ok(()));
-    };
-    if !v.has(&item.color, &item.size) {
-        return Ok(Ok(()));
-    }
-    let left = v.qty(&item.color, &item.size);
-    if strict && i64::from(left) + delta < 0 {
-        return Ok(Err(left));
-    }
-    if check {
-        return Ok(Ok(()));
-    }
-    let now = (i64::from(left) + delta).clamp(0, i64::from(u32::MAX)) as u32;
-    v.set_qty(&item.color, &item.size, now);
-    sqlx::query("UPDATE products SET variants = $3, stock = $4 WHERE tenant_id = $1 AND id = $2")
-        .bind(tenant)
-        .bind(product)
-        .bind(sqlx::types::Json(&v))
-        .bind(v.total() as i32)
-        .execute(&mut *tx)
-        .await?;
-    Ok(Ok(()))
 }
 
 /// El próximo número de pedido de la tienda (bloquea su fila hasta el final).
@@ -410,78 +294,12 @@ pub async fn mark_paid_noting(
     // Los pedidos con número ya descontaron su stock al crearse.
     if number.is_none() {
         let items: Vec<OrderItem> = serde_json::from_value(items).unwrap_or_default();
-        for item in items {
-            let Ok(product) = Uuid::parse_str(&item.product_id) else {
-                continue;
-            };
-            if item.is_variant() {
-                // Primero mira si alcanza (sin tocar nada) y después descuenta.
-                if let Err(left) = move_variant(
-                    &mut tx,
-                    tenant,
-                    product,
-                    &item,
-                    -i64::from(item.qty),
-                    true,
-                    true,
-                )
-                .await?
-                {
-                    short.push(ShortItem {
-                        name: item.name.clone(),
-                        sold: item.qty,
-                        had: left,
-                    });
-                }
-                _ = move_variant(
-                    &mut tx,
-                    tenant,
-                    product,
-                    &item,
-                    -i64::from(item.qty),
-                    false,
-                    false,
-                )
-                .await?;
-                continue;
-            }
-            let had: Option<Option<i32>> = sqlx::query_scalar(
-                "SELECT stock FROM products WHERE tenant_id = $1 AND id = $2 FOR UPDATE",
-            )
-            .bind(tenant)
-            .bind(product)
-            .fetch_optional(&mut *tx)
-            .await?;
-            if let Some(Some(had)) = had {
-                let had = had.max(0) as u32;
-                if had < item.qty {
-                    short.push(ShortItem {
-                        name: item.name.clone(),
-                        sold: item.qty,
-                        had,
-                    });
-                }
-            }
-            sqlx::query(
-                "UPDATE products SET stock = GREATEST(stock - $3, 0)
-                 WHERE tenant_id = $1 AND id = $2 AND stock IS NOT NULL",
-            )
-            .bind(tenant)
-            .bind(product)
-            .bind(item.qty as i32)
-            .execute(&mut *tx)
-            .await?;
+        for item in &items {
+            stock::take_paid(&mut tx, tenant, item, &mut short).await?;
         }
         let n = next_number(&mut tx, tenant).await?;
         // El pago ya está hecho: el cupón cuenta su uso aunque justo se haya acabado.
-        sqlx::query(
-            "UPDATE coupons SET uses = uses + 1
-             WHERE tenant_id = $1 AND code = (SELECT coupon_code FROM orders WHERE tenant_id = $1 AND id = $2)",
-        )
-        .bind(tenant)
-        .bind(order)
-        .execute(&mut *tx)
-        .await?;
+        stock::coupon_use_of_order(&mut tx, tenant, order).await?;
         sqlx::query("UPDATE orders SET number = $3 WHERE tenant_id = $1 AND id = $2")
             .bind(tenant)
             .bind(order)
@@ -754,35 +572,11 @@ pub async fn set_status(
     if was_cancelled != cancel {
         // Un pedido cancelado devuelve el uso del cupón (y al reabrirlo lo vuelve a tomar).
         if number.is_some() && !coupon_code.is_empty() {
-            sqlx::query(
-                "UPDATE coupons SET uses = GREATEST(uses + $3, 0) WHERE tenant_id = $1 AND code = $2",
-            )
-            .bind(tenant)
-            .bind(&coupon_code)
-            .bind(if cancel { -1 } else { 1 })
-            .execute(&mut *tx)
-            .await?;
+            stock::coupon_give_back(&mut tx, tenant, &coupon_code, cancel).await?;
         }
         let items: Vec<OrderItem> = serde_json::from_value(items).unwrap_or_default();
-        let sign: i32 = if cancel { 1 } else { -1 };
-        for item in items {
-            let Ok(product) = Uuid::parse_str(&item.product_id) else {
-                continue;
-            };
-            if item.is_variant() {
-                let delta = i64::from(sign) * i64::from(item.qty);
-                _ = move_variant(&mut tx, tenant, product, &item, delta, false, false).await?;
-                continue;
-            }
-            sqlx::query(
-                "UPDATE products SET stock = GREATEST(stock + $3, 0)
-                 WHERE tenant_id = $1 AND id = $2 AND stock IS NOT NULL",
-            )
-            .bind(tenant)
-            .bind(product)
-            .bind(sign * item.qty as i32)
-            .execute(&mut *tx)
-            .await?;
+        for item in &items {
+            stock::give_back(&mut tx, tenant, item, cancel).await?;
         }
     }
     sqlx::query(

@@ -14,6 +14,7 @@ pub mod orders;
 pub mod products;
 pub mod reports;
 pub mod secrets;
+mod stock;
 
 use domain::{PageDoc, Product, SaveOutcome};
 use sqlx::{FromRow, PgExecutor, PgPool};
