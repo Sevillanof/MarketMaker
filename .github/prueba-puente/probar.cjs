@@ -30,6 +30,11 @@ const BRIDGE = fs.readFileSync('public/js/agent-bridge.js', 'utf8');
     if (m) {
       await p.goto(m[1].replace(/^https?:\/\/[^/]+/, BASE), { waitUntil: 'networkidle' });
       await snap('2-elegir-clave');
+      await p.evaluate(() => agent.act({ steps: [{ ref: 'Tu nombre', value: 'Prueba' }, { ref: 'Contraseña nueva', value: 'Clave-de-prueba-123' }, { ref: 'Crear cuenta y entrar', action: 'click' }] })).then((r) => log('act-registro', r));
+      await p.waitForTimeout(4000);
+      await snap('3-despues-de-crear');
+      await p.goto(BASE + '/editor', { waitUntil: 'networkidle' });
+      await snap('4-editor');
     }
   } catch (e) { log('error', e.message); }
   log('server-log-cola', fs.readFileSync('server.log', 'utf8').slice(-1500));
