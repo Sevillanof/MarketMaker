@@ -6,6 +6,8 @@ on:
     paths:
       - .github/prueba-puente/capturas.cjs
       - .github/workflows/capturas-puente.yml
+      - crates/widgets/**
+      - style/**
   workflow_dispatch:
 
 permissions:

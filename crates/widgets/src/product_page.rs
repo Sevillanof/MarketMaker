@@ -71,7 +71,7 @@ pub fn NwCard(
                 {(!product.in_stock).then(|| view! { <span class="nw-badge">"Agotado"</span> })}
             </div>
             <div class="nw-product-info">
-                <h5>{product.name.clone()}</h5>
+                <h5 title=product.name.clone()>{product.name.clone()}</h5>
                 {show_category.then(|| if product.category.is_empty() {
                     view! { <p class="nw-ph" aria-hidden="true">"\u{a0}"</p> }.into_any()
                 } else {
@@ -79,7 +79,7 @@ pub fn NwCard(
                 })}
                 {if show_installments {
                     match per {
-                        Some(c) => view! { <p>{format!("{n} cuotas sin interés de {}", format_price(c))}</p> }.into_any(),
+                        Some(c) => view! { <p class="nw-installments">{format!("{n} × {} sin interés", format_price(c))}</p> }.into_any(),
                         None => view! { <p class="nw-ph" aria-hidden="true">"\u{a0}"</p> }.into_any(),
                     }
                 } else {

@@ -53,6 +53,8 @@
 .nw-nav-row { min-height:78px; display:flex; align-items:center; justify-content:space-between; gap:16px; border-bottom:1px solid var(--line); }
 .nw-brand { font:700 26px/1 var(--heading); letter-spacing:-.045em; white-space:nowrap; }
 .nw-brand i { color:var(--accent); font-style:normal; }
+/* En un bloque angosto, con logo, el nombre no entra: queda solo el logo (el nombre sigue disponible para lectores de pantalla). */
+@container nw (max-width:480px) { .nw-brand:has(> img) > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; } }
 .nw-nav-links { display:flex; flex-wrap:wrap; justify-content:center; gap:12px 24px; font-size:12px; font-weight:600; }
 .nw-nav-icons { display:flex; gap:12px; white-space:nowrap; font-size:19px; line-height:1; }
 @container nw (min-width:701px) { .mk-d2 .nw-navigation .nw-nav-row { display:grid; grid-template-columns:1fr auto 1fr; gap:14px; padding:16px 0 0; } }
@@ -141,7 +143,8 @@
 .nw-product h5 { font-size:13px; line-height:1.35; overflow-wrap:anywhere; }
 .nw-product p { color:var(--muted); font-size:11px; margin-top:4px; }
 .nw-product strong { display:block; font-size:13px; margin-top:7px; white-space:nowrap; }
-.nw-products .nw-product h5 { min-height:2.7em; }
+.nw-product h5 { min-height:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.nw-product .nw-installments { white-space:nowrap; }
 @container nw (min-width:701px) { .mk-d1 .nw-products .nw-product h5 { min-height:0; } }
 @container nw (max-width:700px) { .mk-m1 .nw-products .nw-product h5 { min-height:0; } }
 @container nw (min-width:701px) { .mk-d1 .nw-products { grid-template-columns:repeat(2,minmax(0,1fr)); } }
@@ -466,6 +469,8 @@
 .nw-pdp-buy { display:block; }
 .nw-pdp-buy .mk-pbtn { height:auto; width:100%; }
 .nw-pdp-buy .mk-btn { background:var(--accent); color:var(--on-accent); border-color:var(--accent); border-radius:var(--button-radius); }
+/* El diseño 2 pinta los botones con borde y texto del color; acá el botón va relleno, así que el texto tiene que ser el claro (contraste). */
+.mk-nw .nw-pdp-buy .btn.mk-btn, .mk-nw .nw-pdp-buy .btn.mk-btn:hover { color:var(--on-accent); --btn-fg:var(--on-accent); }
 .nw-pdp-main .mk-fav { right:12px; top:12px; }
 .nw-pdp-price s { text-decoration:line-through; }
 .nw-pdp-stock { font-weight:700; color:var(--accent); }
