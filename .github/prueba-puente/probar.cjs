@@ -69,15 +69,20 @@ const log = (k, v) => { const t = typeof v === 'string' ? v : JSON.stringify(v);
     if (pase) await p.goto(pase.replace('https://', 'http://'), { waitUntil: 'networkidle' }).catch((e) => log('goto-pase-error', e.message));
     await p.waitForTimeout(12000);
     await audit('editor-inicio');
+    // El asistente de página abre solo y tapa el editor: el puente debe negarse a clickear detrás.
+    log('clic-con-asistente-abierto', await act([{ ref: 'Estilo', action: 'click' }]));
+    log('cerrar-asistente', await act([{ ref: 'Cerrar asistente', action: 'click' }]));
+    await p.waitForTimeout(1500);
+    await audit('editor-sin-asistente');
+    const bloques = await p.evaluate(() => agent.snapshot().filter((c) => /^Ajustes rápidos de/.test(c.name)).map((c) => c.name));
+    log('bloques', bloques);
     for (const tab of ['Páginas', 'Bloques', 'Agregar', 'Estilo', 'Empezar']) {
-      const r = await act([{ ref: tab, action: 'click' }]);
+      const r = await act([{ ref: tab, action: 'click', nth: 1 }]);
       if (!r.ok) log('tab-no-abre ' + tab, r);
       await p.waitForTimeout(1500);
       await audit('editor-' + tab);
     }
     // Ajustes rápidos de cada bloque y su panel completo
-    const bloques = await p.evaluate(() => agent.snapshot().filter((c) => /^Ajustes rápidos de/.test(c.name)).map((c) => c.name));
-    log('bloques', bloques);
     for (const n of bloques) {
       const r = await act([{ ref: n, action: 'click' }]);
       await p.waitForTimeout(1500);
@@ -91,9 +96,9 @@ const log = (k, v) => { const t = typeof v === 'string' ? v : JSON.stringify(v);
     await act([{ ref: 'Editar', action: 'click' }]); await p.waitForTimeout(1000);
 
     // ---- Medición en el panel Estilo ----
-    await act([{ ref: 'Estilo', action: 'click' }]); await p.waitForTimeout(1500);
+    await act([{ ref: 'Estilo', action: 'click', nth: 1 }]); await p.waitForTimeout(1500);
     const probe = () => p.evaluate(() => {
-      const hits = [...document.querySelectorAll('body *')].filter((e) => (e.textContent || '').includes('Bienvenidos a nuestra tienda'));
+      const hits = [...document.querySelectorAll('body *')].filter((e) => (e.textContent || '').includes('Bienvenidos a nuestra tienda') && e.getBoundingClientRect().width > 0);
       const hit = hits.sort((a, b) => a.textContent.length - b.textContent.length)[0];
       if (!hit) return { error: 'no encontré el banner' };
       let blk = hit;

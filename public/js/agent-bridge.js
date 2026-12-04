@@ -27,13 +27,31 @@
     && !el.closest('dialog:not([open]),[inert],[aria-hidden=true],[hidden]');
   const all = () => [...document.querySelectorAll(SEL)].filter(visible).map((el) => ({ el, name: nameOf(el) }));
   const controls = () => all().filter((c) => c.name);
-  const find = (ref) => {
-    const all = controls();
+  // `ref` es el nombre del control. Si hay varios con el mismo nombre, se elige
+  // con `nth` (1, 2, …) o con "Nombre#2".
+  const find = (ref, nth) => {
+    const m = /^(.*)#(\d+)$/.exec(ref);
+    if (m) { ref = m[1]; nth = Number(m[2]); }
+    const list = controls();
     const r = ref.toLowerCase();
-    const hit = all.filter((c) => c.name.toLowerCase() === r);
-    const part = hit.length ? hit : all.filter((c) => c.name.toLowerCase().includes(r));
-    if (part.length !== 1) throw new Error(part.length ? `"${ref}" es ambiguo (${part.length})` : `no hay control "${ref}"`);
+    const hit = list.filter((c) => c.name.toLowerCase() === r);
+    const part = hit.length ? hit : list.filter((c) => c.name.toLowerCase().includes(r));
+    if (nth) {
+      if (!part[nth - 1]) throw new Error(`"${ref}" no tiene un número ${nth} (hay ${part.length})`);
+      return part[nth - 1].el;
+    }
+    if (part.length !== 1) throw new Error(part.length ? `"${ref}" es ambiguo (${part.length}): usá "${ref}#2"` : `no hay control "${ref}"`);
     return part[0].el;
+  };
+  // Como una persona: si otra cosa tapa el control (un diálogo abierto, por
+  // ejemplo), el paso falla en vez de saltarse la tapa.
+  const covered = (el) => {
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!top || el === top || el.contains(top) || top.contains(el) || el.labels?.[0]?.contains(top)) return null;
+    return norm(top.getAttribute?.('aria-label') || top.closest?.('dialog,[role=dialog]')?.getAttribute('aria-labelledby') || top.tagName.toLowerCase());
   };
   const state = () => Object.fromEntries(controls().map((c) => [c.name, valueOf(c.el)]));
   const setNative = (el, v) => {
@@ -62,7 +80,9 @@
       const before = state();
       for (const [i, s] of steps.entries()) {
         try {
-          const el = find(s.ref);
+          const el = find(s.ref, s.nth);
+          const tapa = covered(el);
+          if (tapa) throw new Error(`"${s.ref}" está tapado por ${tapa}`);
           if (s.action === 'click') el.click();
           else if (s.action === 'check') { if (el.checked !== (s.value ?? true)) el.click(); }
           else setNative(el, s.value);
