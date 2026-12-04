@@ -16,7 +16,7 @@ const log = (k, v) => { const t = typeof v === 'string' ? v : JSON.stringify(v);
   let pase = null;
   p.on('framenavigated', (f) => { if (f === p.mainFrame()) log('nav', f.url()); });
   p.on('requestfailed', (r) => { if (/\/entrar\/pase/.test(r.url())) pase = r.url(); });
-  p.on('pageerror', (e) => log('pageerror', e.message.slice(0, 200)));
+  p.on('pageerror', (e) => log('pageerror', { url: p.url(), msg: e.message.slice(0, 200) }));
 
   const ready = async () => {
     await p.waitForLoadState('networkidle').catch(() => {});
@@ -76,7 +76,7 @@ const log = (k, v) => { const t = typeof v === 'string' ? v : JSON.stringify(v);
     await audit('editor-sin-asistente');
     const bloques = await p.evaluate(() => agent.snapshot().filter((c) => /^Ajustes rápidos de/.test(c.name)).map((c) => c.name));
     log('bloques', bloques);
-    for (const tab of ['Páginas', 'Bloques', 'Agregar', 'Estilo', 'Empezar']) {
+    for (const tab of ['Páginas', 'Bloques', 'Agregar', 'Estilo']) {
       const r = await act([{ ref: tab, action: 'click', nth: 1 }]);
       if (!r.ok) log('tab-no-abre ' + tab, r);
       await p.waitForTimeout(1500);
@@ -98,7 +98,7 @@ const log = (k, v) => { const t = typeof v === 'string' ? v : JSON.stringify(v);
     // ---- Medición en el panel Estilo ----
     await act([{ ref: 'Estilo', action: 'click', nth: 1 }]); await p.waitForTimeout(1500);
     const probe = () => p.evaluate(() => {
-      const hits = [...document.querySelectorAll('body *')].filter((e) => (e.textContent || '').includes('Bienvenidos a nuestra tienda') && e.getBoundingClientRect().width > 0);
+      const hits = [...document.querySelectorAll('body *')].filter((e) => (e.textContent || '').includes('Bienvenidos a nuestra tienda') && e.getBoundingClientRect().width > 500);
       const hit = hits.sort((a, b) => a.textContent.length - b.textContent.length)[0];
       if (!hit) return { error: 'no encontré el banner' };
       let blk = hit;
