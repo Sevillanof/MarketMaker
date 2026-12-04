@@ -33,8 +33,19 @@ const BRIDGE = fs.readFileSync('public/js/agent-bridge.js', 'utf8');
       await p.evaluate(() => agent.act({ steps: [{ ref: 'Tu nombre', value: 'Prueba' }, { ref: 'Contraseña nueva', value: 'Clave-de-prueba-123' }, { ref: 'Crear cuenta y entrar', action: 'click' }] })).then((r) => log('act-registro', r));
       await p.waitForTimeout(4000);
       await snap('3-despues-de-crear');
+      await p.evaluate(() => agent.act({ steps: [{ ref: 'Nombre de la tienda', value: 'Tienda Prueba' }, { ref: 'Dirección web', value: 'prueba' }, { ref: 'Crear mi tienda', action: 'click' }] })).then((r) => log('act-tienda', r));
+      await p.waitForTimeout(6000);
+      await snap('4-despues-de-tienda');
       await p.goto(BASE + '/editor', { waitUntil: 'networkidle' });
-      await snap('4-editor');
+      await p.waitForTimeout(6000);
+      await snap('5-editor');
+      const names = await p.evaluate(() => agent.snapshot().map((c) => c.name));
+      const est = names.find((n) => /estilo/i.test(n));
+      log('boton-estilo', est || 'NO HAY');
+      if (est) {
+        await p.evaluate((n) => agent.act({ steps: [{ ref: n, action: 'click' }] }), est);
+        await snap('6-estilo');
+      }
     }
   } catch (e) { log('error', e.message); }
   log('server-log-cola', fs.readFileSync('server.log', 'utf8').slice(-1500));
