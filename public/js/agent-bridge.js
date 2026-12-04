@@ -51,6 +51,8 @@
     if (!r.width || !r.height) return null;
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     if (!top || el === top || el.contains(top) || top.contains(el) || el.labels?.[0]?.contains(top)) return null;
+    // Dentro del mismo diálogo (por ejemplo el fondo que lo cierra) no es una tapa.
+    if (top.closest('dialog')?.contains(el)) return null;
     return norm(top.getAttribute?.('aria-label') || top.closest?.('dialog,[role=dialog]')?.getAttribute('aria-labelledby') || top.tagName.toLowerCase());
   };
   const state = () => Object.fromEntries(controls().map((c) => [c.name, valueOf(c.el)]));
