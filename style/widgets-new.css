@@ -136,7 +136,10 @@
 @container nw (max-width:700px) { .mk-m3 .nw-category .nw-img { width:85%; margin:auto; aspect-ratio:1; border-radius:50%; } }
 @container nw (min-width:701px) { .mk-d3 .nw-category .nw-category-label { justify-content:center; padding:14px 0 0; } }
 @container nw (max-width:700px) { .mk-m3 .nw-category .nw-category-label { justify-content:center; padding:14px 0 0; } }
-.nw-products { display:grid; grid-template-columns:repeat(var(--n,4),minmax(0,1fr)); gap:16px; align-items:start; }
+/* Las tarjetas de producto no bajan de 150 px: en un bloque angosto (media
+   pantalla, una tablet) entran menos columnas que las elegidas en vez de
+   cortar el nombre del producto a las pocas letras. */
+.nw-products { display:grid; grid-template-columns:repeat(auto-fill, minmax(max(150px, calc((100% - (var(--n,4) - 1) * 16px) / var(--n,4))), 1fr)); gap:16px; align-items:start; }
 .nw-product { min-width:0; color:var(--ink); }
 .nw-product > .nw-img { width:100%; aspect-ratio:1/1.1; object-fit:cover; border-radius:var(--radius); background:var(--surface); }
 .nw-product-info { min-width:0; padding:12px 0 0; }
@@ -474,3 +477,19 @@
 .nw-pdp-main .mk-fav { right:12px; top:12px; }
 .nw-pdp-price s { text-decoration:line-through; }
 .nw-pdp-stock { font-weight:700; color:var(--accent); }
+
+/* El alto del bloque es un mínimo y el dueño lo puede agrandar: el widget
+   llena todo el bloque (su fondo llega hasta abajo, sin franja de otro
+   color) y los widgets cortos quedan centrados en vez de pegados arriba.
+   Las listas (preguntas, productos, testimonios) siguen arriba. */
+.mk-nw-fit:has(> :is(.nw-ann, .nw-hero-wrap, .nw-benefits, .nw-section, .nw-footer, .nw-navigation):only-child) { display:flex; flex-direction:column; }
+.mk-nw-fit > :is(.nw-ann, .nw-hero-wrap, .nw-benefits, .nw-section, .nw-footer, .nw-navigation):only-child { flex:1 0 auto; }
+.mk-nw-fit > .nw-ann:only-child { display:flex; flex-direction:column; justify-content:center; }
+.mk-nw-fit > .nw-navigation:only-child { display:flex; flex-direction:column; }
+.mk-nw-fit > .nw-navigation:only-child > .nw-nav-row { flex:1 0 auto; }
+.mk-nw-fit > .nw-benefits:only-child { align-content:center; }
+.mk-nw-fit > .nw-section:only-child:has(> .nw-story, > .nw-categories) { display:flex; flex-direction:column; justify-content:center; }
+
+/* Accesos con foto en un bloque muy angosto: uno por fila, así el nombre
+   de la categoría entra entero. */
+@container nw (max-width:220px) { .nw-categories { grid-template-columns:1fr; } }

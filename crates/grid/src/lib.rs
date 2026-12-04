@@ -114,13 +114,35 @@ pub fn move_node(nodes: &mut Vec<Node>, id: &str, x: i32, y: i32) {
 /// Cambia el ancho (columnas) y el alto (filas) de un nodo, limitados a los
 /// mínimos y máximos de su widget. Si el nuevo ancho no entra desde su `x`, el
 /// nodo se corre a la izquierda. Empuja a los que pise.
+///
+/// Un bloque que el editor agrandó más allá del alto máximo para que entre
+/// su contenido (ver [`grow_node`]) puede seguir con ese alto: el máximo
+/// solo frena lo que se arrastra hacia abajo.
 pub fn resize_node(nodes: &mut Vec<Node>, id: &str, w: i32, h: i32) {
     let Some(node) = nodes.iter_mut().find(|n| n.id == id) else {
         return;
     };
-    let size = node.widget.limits().clamp(w, h);
+    let limits = node.widget.limits();
+    let mut size = limits.clamp(w, h);
+    let tall = node.size.h.max(limits.max_h);
+    size.h = h.clamp(i32::from(limits.min_h), i32::from(tall)) as u8;
     node.size = size;
     node.pos.x = node.pos.x.min(GRID_COLS - size.w);
+    settle(nodes, id);
+}
+
+/// Agranda el alto del nodo a `h` filas para que entre su contenido, aunque
+/// pase el máximo de su widget (la tienda tampoco recorta: crece). Nunca lo
+/// achica. Empuja a los que pise.
+pub fn grow_node(nodes: &mut Vec<Node>, id: &str, h: i32) {
+    let Some(node) = nodes.iter_mut().find(|n| n.id == id) else {
+        return;
+    };
+    let h = h.clamp(i32::from(node.size.h), i32::from(u8::MAX)) as u8;
+    if h == node.size.h {
+        return;
+    }
+    node.size.h = h;
     settle(nodes, id);
 }
 
@@ -634,5 +656,27 @@ mod tests {
         assert_eq!(pos(&nodes, "p"), (4, 0));
         assert_eq!(pos(&nodes, "f"), (0, 4));
         assert_invariants(&nodes);
+    }
+
+    #[test]
+    fn content_can_grow_past_the_max_height_and_dragging_keeps_it() {
+        let t = Widget::defaults("Testimonials").unwrap();
+        let max_h = t.limits().max_h;
+        let mut nodes = vec![Node::new("t", t)];
+        grow_node(&mut nodes, "t", i32::from(max_h) + 20);
+        assert_eq!(nodes[0].size.h, max_h + 20);
+        // Nunca achica.
+        grow_node(&mut nodes, "t", 1);
+        assert_eq!(nodes[0].size.h, max_h + 20);
+        // Cambiar el ancho no le saca el alto que necesita su contenido...
+        resize_node(&mut nodes, "t", 24, i32::from(max_h) + 20);
+        assert_eq!((nodes[0].size.w, nodes[0].size.h), (24, max_h + 20));
+        // ...pero arrastrando no se pasa de ahí, y sí se puede achicar.
+        resize_node(&mut nodes, "t", 24, 250);
+        assert_eq!(nodes[0].size.h, max_h + 20);
+        resize_node(&mut nodes, "t", 24, 0);
+        assert_eq!(nodes[0].size.h, nodes[0].widget.limits().min_h);
+        resize_node(&mut nodes, "t", 24, 250);
+        assert_eq!(nodes[0].size.h, max_h);
     }
 }

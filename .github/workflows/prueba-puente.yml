@@ -8,6 +8,8 @@ on:
       - .github/prueba-puente/**
       - .github/workflows/prueba-puente.yml
       - crates/web/src/dev.rs
+      - crates/editor/src/canvas.rs
+      - crates/grid/**
   workflow_dispatch:
 
 permissions:
@@ -52,6 +54,10 @@ jobs:
         run: |
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.52 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           cd "$GITHUB_WORKSPACE" && NODE_PATH=/tmp/pw/node_modules node .github/prueba-puente/probar.cjs
+      - name: Tamaños en el editor
+        run: |
+          cargo run -q -p domain --example widgets_json > /tmp/widgets.json
+          WIDGETS_JSON=/tmp/widgets.json NODE_PATH=/tmp/pw/node_modules node .github/prueba-puente/tamanos.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

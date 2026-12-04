@@ -1518,20 +1518,34 @@ fn fit_contents(state: EditorState, drag: RwSignal<Option<Drag>>) {
         let Some(id) = el.get_attribute("data-node-id") else {
             continue;
         };
-        let Some(root) = el.query_selector(".mk-content > *").ok().flatten() else {
+        let Some(content) = el
+            .query_selector(".mk-content")
+            .ok()
+            .flatten()
+            .and_then(|c| c.dyn_into::<web_sys::HtmlElement>().ok())
+        else {
             continue;
         };
-        // La raíz del bloque (la que corta lo que sobra), si es de los que crecen.
-        let fit = if root.matches(FIT_SELECTOR).unwrap_or(false) {
-            Some(root)
-        } else {
-            root.query_selector(FIT_SELECTOR).ok().flatten()
-        };
-        let Some(fit) = fit else {
+        let Some(root) = content.first_element_child() else {
             continue;
         };
-        // En píxeles de diseño: la escala del lienzo no cambia scrollHeight.
-        let extra = fit.scroll_height() - fit.client_height();
+        // Solo los bloques que en la tienda crecen (ver `.mk-grid` en el CSS).
+        if !root.matches(FIT_SELECTOR).unwrap_or(false)
+            && root.query_selector(FIT_SELECTOR).ok().flatten().is_none()
+        {
+            continue;
+        }
+        // Alto natural del contenido, como lo calcula la tienda: con alto
+        // libre (no el del bloque). Así cuentan también las partes que un
+        // hijo recorta (la foto de la portada angosta, una lista centrada) y
+        // el editor muestra el mismo alto que la tienda publicada. En píxeles
+        // de diseño: la escala del lienzo no cambia `offsetHeight`.
+        let now = content.offset_height();
+        let style = content.style();
+        let _ = style.set_property("height", "auto");
+        let natural = content.offset_height().max(root.scroll_height());
+        let _ = style.remove_property("height");
+        let extra = natural - now;
         if extra > 2 {
             let rows = (extra + i32::from(ROW_PX) - 1) / i32::from(ROW_PX);
             grow.push((id, rows));
@@ -1545,8 +1559,8 @@ fn fit_contents(state: EditorState, drag: RwSignal<Option<Drag>>) {
         let nodes = d.layer_mut(layer);
         for (id, rows) in &grow {
             if let Some(n) = nodes.iter().find(|n| n.id == *id) {
-                let (w, h) = (i32::from(n.size.w), i32::from(n.size.h) + rows);
-                grid::resize_node(nodes, id, w, h);
+                let h = i32::from(n.size.h) + rows;
+                grid::grow_node(nodes, id, h);
             }
         }
     });
