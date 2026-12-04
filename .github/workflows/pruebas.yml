@@ -1,0 +1,51 @@
+# Corre las pruebas automáticas en cada pull request y en main: las de
+# dibujo de widgets, las reglas de compra y las de la base de datos (con un
+# Postgres propio). Antes solo se compilaba y nadie corría las pruebas.
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: marketmaker
+          POSTGRES_PASSWORD: marketmaker
+          POSTGRES_DB: marketmaker_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U marketmaker"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # `sqlx::test` crea una base temporal por prueba a partir de esta.
+      DATABASE_URL: postgres://marketmaker:marketmaker@localhost:5432/marketmaker_test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Rust (versión de rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          cache-on-failure: true
+
+      - name: Pruebas
+        # Sin `wasm`: junta las funciones `hydrate` y `ssr` de Leptos, que no van juntas.
+        run: cargo test -p domain -p db -p grid -p media -p ui -p widgets -p editor -p storefront -p web -p server
