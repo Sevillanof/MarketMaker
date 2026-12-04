@@ -210,6 +210,7 @@ pub async fn delete_examples(slug: String) -> Result<(), ServerFnError> {
 
 /// Abre el editor de una tienda (en su propia dirección, con la sesión ya
 /// abierta). Devuelve la acción y el error para mostrar.
+#[allow(clippy::type_complexity)]
 fn editor_opener() -> (
     Action<String, Result<String, ServerFnError>>,
     RwSignal<Option<String>>,
@@ -897,6 +898,7 @@ fn Overview(o: StoreOverview) -> impl IntoView {
 
     // Lo que falta para vender: cada paso con su enlace.
     // El último dato es la guía de "Ver cómo" (ninguna si no hay una que sirva).
+    #[allow(clippy::type_complexity)]
     let steps: Vec<(
         bool,
         &'static str,

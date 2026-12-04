@@ -369,6 +369,12 @@ impl MyPhotos {
     }
 }
 
+impl Default for MyPhotos {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 fn set_vt_name(el: Option<&web_sys::Element>, name: Option<&str>) {
     if let Some(el) = el.and_then(|e| e.dyn_ref::<web_sys::HtmlElement>()) {
         _ = el

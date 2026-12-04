@@ -1124,9 +1124,9 @@ fn QuickPanel(ctx: ListCtx, product: Product) -> impl IntoView {
                             {photos.first().cloned().map(|u| view! { <ui::Image src=u.clone() alt="" fit=fit_of.with_value(|p| p.fit(&u))/> })}
                         </button>
                         <div class="grid grid-cols-4 gap-2 max-sm:flex">
-                            {photos.iter().skip(1).take(3).cloned().map(|u| view! {
+                            {photos.iter().skip(1).take(3).map(|u| view! {
                                 <button type="button" class="aspect-square overflow-hidden rounded-field bg-base-200 max-sm:size-32 max-sm:shrink-0" tabindex="-1" aria-hidden="true" on:click=ficha>
-                                    <ui::Image src=u.clone() alt="" fit=fit_of.with_value(|p| p.fit(&u))/>
+                                    <ui::Image src=u.clone() alt="" fit=fit_of.with_value(|p| p.fit(u))/>
                                 </button>
                             }).collect_view()}
                             <button type="button" class="grid aspect-square place-items-center rounded-field border border-dashed border-base-300 text-base-content/50 max-sm:size-32 max-sm:shrink-0"

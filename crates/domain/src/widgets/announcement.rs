@@ -77,22 +77,6 @@ pub fn countdown_end(unix_secs: i64, days: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}T23:59")
 }
 
-#[cfg(test)]
-mod countdown_tests {
-    use super::countdown_end;
-
-    #[test]
-    fn countdown_end_dates() {
-        assert_eq!(countdown_end(0, 0), "1970-01-01T23:59");
-        // 2026-11-20 12:00 UTC + 7 días
-        assert_eq!(countdown_end(1_795_176_000, 7), "2026-11-27T23:59");
-        // cruza el año y un 29 de febrero
-        assert_eq!(countdown_end(1_795_176_000, 41), "2026-12-31T23:59");
-        assert_eq!(countdown_end(1_795_176_000, 42), "2027-01-01T23:59");
-        assert_eq!(countdown_end(1_826_798_400, 100), "2028-02-29T23:59");
-    }
-}
-
 /// Los diseños que ofrece el widget: (número, nombre, descripción).
 pub(super) const DESIGNS: &[(u8, &str, &str)] = &[
     (
@@ -118,4 +102,20 @@ pub(super) const LIMITS: SizeLimits = limits(24, 48, 4, 12, 48, 5);
 /// Contenido de ejemplo, para que se vea bien sin configurar nada.
 pub(super) fn example() -> Widget {
     Widget::Announcement(AnnouncementProps::default())
+}
+
+#[cfg(test)]
+mod countdown_tests {
+    use super::countdown_end;
+
+    #[test]
+    fn countdown_end_dates() {
+        assert_eq!(countdown_end(0, 0), "1970-01-01T23:59");
+        // 2026-11-20 12:00 UTC + 7 días
+        assert_eq!(countdown_end(1_795_176_000, 7), "2026-11-27T23:59");
+        // cruza el año y un 29 de febrero
+        assert_eq!(countdown_end(1_795_176_000, 41), "2026-12-31T23:59");
+        assert_eq!(countdown_end(1_795_176_000, 42), "2027-01-01T23:59");
+        assert_eq!(countdown_end(1_826_798_400, 100), "2028-02-29T23:59");
+    }
 }

@@ -288,6 +288,7 @@ pub struct AndreaniPanel {
 
 /// Qué pasó al tocar "Conectar".
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum AndreaniConnect {
     Connected(AndreaniAccount),
     /// El código no sirve, o Andreani no responde: el mensaje para el dueño.

@@ -409,8 +409,7 @@ pub fn ImportDialog(
     let row_photos = move || {
         target
             .get()
-            .map(|id| rows.with(|rs| rs.iter().find(|r| r.id == id).map(|r| r.photos.clone())))
-            .flatten()
+            .and_then(|id| rows.with(|rs| rs.iter().find(|r| r.id == id).map(|r| r.photos.clone())))
             .unwrap_or_default()
     };
 

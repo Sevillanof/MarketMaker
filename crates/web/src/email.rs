@@ -1060,9 +1060,7 @@ fn label(text: &str) -> String {
 /// Los productos con la variante en una segunda línea, y el total.
 fn order_summary(o: &Order) -> (String, String) {
     let cell = "padding:12px 0;border-bottom:1px solid #e4e4e7";
-    let mut html = format!(
-        r#"<table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.5;border-top:1px solid #e4e4e7">"#
-    );
+    let mut html = r#"<table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.5;border-top:1px solid #e4e4e7">"#.to_string();
     let mut text = String::new();
     for i in &o.items {
         let variant = domain::variant_label(&i.color, &i.size);

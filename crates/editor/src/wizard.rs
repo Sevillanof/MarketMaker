@@ -806,11 +806,7 @@ pub(crate) fn Wizard(products: StoredValue<Vec<Product>>, store_key: String) -> 
                     </div>
                     <ul class="mk-wiz-sum" style="--d:1">
                         {WIZARD.iter().enumerate().map(|(i, s)| {
-                            let value = if p.is_empty_choice(s.section) {
-                                s.options[usize::from(p.choice[i])].name
-                            } else {
-                                s.options[usize::from(p.choice[i])].name
-                            };
+                            let value = s.options[usize::from(p.choice[i])].name;
                             view! { <li><span>{s.name}</span><b>{value}</b></li> }
                         }).collect_view()}
                     </ul>

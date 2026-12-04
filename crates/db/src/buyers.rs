@@ -138,7 +138,7 @@ pub async fn redeem_link(pool: &PgPool, tenant: Uuid, key: &str) -> sqlx::Result
     .fetch_one(&mut *tx)
     .await?;
     if let Some(product) = favorite {
-        add_favorite(&mut *tx, tenant, id, product).await?;
+        add_favorite(&mut tx, tenant, id, product).await?;
     }
     tx.commit().await?;
     Ok(Some(id))

@@ -600,7 +600,7 @@ fn painted_icon(letter: &str) -> Option<()> {
         doc.get_element_by_id("mk-icon")?
             .set_attribute("href", &url)
             .ok()?;
-        return Some(());
+        Some(())
     }
     #[cfg(not(feature = "hydrate"))]
     {

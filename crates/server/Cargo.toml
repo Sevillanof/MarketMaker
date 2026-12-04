@@ -15,7 +15,6 @@ leptos_axum.workspace = true
 
 axum.workspace = true
 dotenvy.workspace = true
-simple_logger.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
 tower.workspace = true

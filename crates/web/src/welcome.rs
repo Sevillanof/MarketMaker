@@ -93,12 +93,12 @@ fn target_rect(name: &str) -> Option<Rect> {
 
 /// Muestra el primer paso desde `from` cuyo elemento se ve. `false` si no queda ninguno.
 fn show(from: usize, step: RwSignal<Option<usize>>, rect: RwSignal<Rect>) -> bool {
-    for i in from..STEPS.len() {
-        if let Ok(Some(el)) = document().query_selector(&format!("[data-tour=\"{}\"]", STEPS[i].0))
+    for (i, tour) in STEPS.iter().enumerate().skip(from) {
+        if let Ok(Some(el)) = document().query_selector(&format!("[data-tour=\"{}\"]", tour.0))
         {
             el.scroll_into_view();
         }
-        if let Some(r) = target_rect(STEPS[i].0) {
+        if let Some(r) = target_rect(tour.0) {
             rect.set(r);
             step.set(Some(i));
             request_animation_frame(|| {
