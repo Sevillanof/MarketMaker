@@ -26,6 +26,12 @@ const log = (k, v) => { const t = typeof v === 'string' ? v : JSON.stringify(v);
   const audit = async (name) => {
     await ready();
     const r = await p.evaluate(() => (window.agent ? window.agent.audit() : { error: 'sin puente' })).catch((e) => ({ error: e.message }));
+    const huella = await p.evaluate(() => {
+      const el = document.querySelector('main') || document.body;
+      const r = el.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(el.scrollHeight), hijos: [...(el.firstElementChild || el).children].slice(0, 12).map((c) => { const k = c.getBoundingClientRect(); return `${Math.round(k.width)}x${Math.round(k.height)}`; }) };
+    }).catch(() => null);
+    log('REAL ' + name, huella);
     log('AUDIT ' + name, { url: p.url(), controles: r.controles, sinNombre: (r.sinNombre || []).slice(0, 25), nSinNombre: (r.sinNombre || []).length, repetidos: r.repetidos, error: r.error });
   };
   const act = async (steps, m) => {
@@ -97,23 +103,20 @@ const log = (k, v) => { const t = typeof v === 'string' ? v : JSON.stringify(v);
 
     // ---- Medición en el panel Estilo ----
     await act([{ ref: 'Estilo', action: 'click', nth: 1 }]); await p.waitForTimeout(1500);
-    const probe = () => p.evaluate(() => {
-      const hits = [...document.querySelectorAll('body *')].filter((e) => (e.textContent || '').includes('Bienvenidos a nuestra tienda') && e.getBoundingClientRect().width > 500);
-      const hit = hits.sort((a, b) => a.textContent.length - b.textContent.length)[0];
-      if (!hit) return { error: 'no encontré el banner' };
-      let blk = hit;
-      while (blk.parentElement && blk.parentElement.children.length < 3) blk = blk.parentElement;
-      const sibs = [...blk.parentElement.children].map((c) => c.getBoundingClientRect()).filter((r) => r.height > 0);
-      const r = blk.getBoundingClientRect();
-      const cs = getComputedStyle(blk.parentElement);
-      return { banner: { left: Math.round(r.left), width: Math.round(r.width) }, huecos: sibs.slice(0, 5).map((x, i, a) => (i ? Math.round(x.top - a[i - 1].bottom) : null)), esquinas: getComputedStyle(blk).borderRadius, gap: cs.gap, padding: cs.padding };
-    });
-    log('probe-antes', await probe());
+    const antes = await p.evaluate(() => agent.measure());
+    log('MEDIDAS-antes', { tema: antes.tema, variables: antes.variables, marco: antes.marco, grilla: antes.grilla, bloques: antes.bloques.map((x) => `${x.kind || x.id} ${x.x},${x.y} ${x.w}x${x.h} r=${x.radius} hueco=${x.huecoArriba}`) });
     const resB = await act([
       { ref: 'Espacio entre widgets', value: 30 }, { ref: 'Esquinas', value: 16 },
       { ref: 'Margen izquierda en píxeles', value: 60 }, { ref: 'Margen derecha en píxeles', value: 60 },
       { ref: 'Relieve sutil', action: 'check', value: false }]);
-    log('MEDICION-B-puente', { resultado: resB, lienzo: await probe() });
+    await p.waitForTimeout(500);
+    const despues = await p.evaluate(() => agent.measure());
+    log('MEDIDAS-despues', { resultado: resB, variables: despues.variables, marco: despues.marco, grilla: despues.grilla, bloques: despues.bloques.map((x) => `${x.kind || x.id} ${x.x},${x.y} ${x.w}x${x.h} r=${x.radius} hueco=${x.huecoArriba}`) });
+    const cambio = {};
+    for (const k of new Set([...Object.keys(antes.variables), ...Object.keys(despues.variables)])) if (antes.variables[k] !== despues.variables[k]) cambio[k] = [antes.variables[k], despues.variables[k]];
+    log('MEDIDAS-cambiaron', { variables: cambio, marcoAntes: antes.marco.padding, marcoDespues: despues.marco.padding });
+    // Textos de la página en este ancho
+    log('TEXTOS-editor', (await p.evaluate(() => agent.textIssues())).slice(0, 40));
     // Clic normal (sin forzar) en el interruptor, para ver por qué falló antes
     try { await p.getByRole('switch', { name: 'Relieve sutil' }).click({ timeout: 6000 }); log('switch-clic-normal', 'ok'); }
     catch (e) { log('switch-clic-normal', 'FALLÓ: ' + e.message.slice(0, 700)); }

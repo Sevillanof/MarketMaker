@@ -182,6 +182,8 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("/dev/widgets") view=dev::DevWidgetsPage/>
                     <Route path=path!("/dev/designs") view=dev::DevDesignsPage/>
                     <Route path=path!("/dev/menus") view=dev::DevMenusPage/>
+                    <Route path=path!("/dev/bloque") view=dev::DevBlockPage/>
+                    <Route path=path!("/dev/skeleton") view=dev::DevSkeletonPage/>
                     // Lo guardado sin publicar, para la vista de celular del editor.
                     <Route path=path!("/vista-previa") view=DraftPreviewPage ssr=SsrMode::Async/>
                     // Las demás páginas de la tienda (/ofertas, /categorias…).
