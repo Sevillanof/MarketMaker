@@ -52,7 +52,7 @@ jobs:
           cd "$GITHUB_WORKSPACE" && NODE_PATH=/tmp/pw/node_modules node .github/prueba-puente/capturas.cjs
       - name: Subir a la rama capturas-puente
         run: |
-          d=$(mktemp -d); cp capturas/*.png "$d"/
           git config user.name "Sevillanof"; git config user.email "79455847+Sevillanof@users.noreply.github.com"
-          git checkout --orphan capturas-puente && git rm -rf . -q && cp "$d"/*.png . && git add . && git commit -qm "Capturas de bloques"
+          git checkout --orphan capturas-puente && git rm -rf --cached . -q
+          git add capturas/*.png && git commit -qm "Capturas de bloques"
           git push -f origin capturas-puente
