@@ -9,6 +9,7 @@ const fs = require('fs');
 const BASE = 'http://127.0.0.1:3000';
 const DB = process.env.DATABASE_URL;
 const OUT = 'prueba-salida';
+const FOTOS = ['Banner', 'Testimonials', 'Card', 'CategoryPage'];
 fs.mkdirSync(OUT, { recursive: true });
 const W = JSON.parse(fs.readFileSync(process.env.WIDGETS_JSON, 'utf8'));
 const log = (k, v) => { const t = typeof v === 'string' ? v : JSON.stringify(v); console.log(k, t); fs.appendFileSync(OUT + '/tamanos.txt', k + ' ' + t + '\n'); };
@@ -87,6 +88,13 @@ const crops = () => [...document.querySelectorAll('#mk-canvas .mk-anode[data-nod
         const r = await p.evaluate(crops);
         const sizes = current().nodes.map((n) => `${n.id}:${n.size.w}x${n.size.h}`).join(' ');
         total++;
+        // Capturas de los que se recortaban antes del PR #249, para comparar.
+        if (FOTOS.includes(t)) {
+          for (const n of current().nodes) {
+            const el = p.locator(`#mk-canvas .mk-anode[data-node-id="${n.id}"]`);
+            await el.screenshot({ path: `${OUT}/editor-${t}-${design}-${n.id}-${n.size.w}x${n.size.h}.png` }).catch(() => {});
+          }
+        }
         if (r.length) { conRecorte++; log('RECORTA', { t, design: name, bloques: r, tamaños: sizes }); }
         else log('ok', { t, design: name, tamaños: sizes });
       }
