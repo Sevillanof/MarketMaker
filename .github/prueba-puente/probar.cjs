@@ -12,7 +12,8 @@ const BRIDGE = fs.readFileSync('public/js/agent-bridge.js', 'utf8');
   const p = await ctx.newPage();
   const log = (k, v) => { console.log(k, typeof v === 'string' ? v : JSON.stringify(v)); fs.appendFileSync(OUT + '/log.txt', k + ' ' + JSON.stringify(v) + '\n'); };
   p.on('framenavigated', (f) => { if (f === p.mainFrame()) log('nav', f.url()); });
-  p.on('requestfailed', (r) => log('reqfail', r.url().slice(0, 200)));
+  let pase = null;
+  p.on('requestfailed', (r) => { log('reqfail', r.url().slice(0, 200)); if (/\/entrar\/pase/.test(r.url())) pase = r.url(); });
   const snap = async (name) => {
     await p.waitForTimeout(2000);
     log(name + '-url', p.url());
@@ -46,7 +47,11 @@ const BRIDGE = fs.readFileSync('public/js/agent-bridge.js', 'utf8');
       await p.waitForTimeout(3000);
       log('url-tras-saltar', p.url());
       await act([{ ref: 'DiseñoAbre el editor', action: 'click' }]).then((r) => log('act-editar', r));
-      await p.waitForTimeout(12000);
+      await p.waitForTimeout(4000);
+      if (pase) {
+        await p.goto(pase.replace('https://', 'http://'), { waitUntil: 'networkidle' }).catch((e) => log('goto-pase-error', e.message));
+        await p.waitForTimeout(12000);
+      }
       await snap('5-editor');
       const names = await p.evaluate(() => agent.snapshot().map((c) => c.name));
       for (const re of [/estilo/i, /tienda/i, /tema/i]) {
