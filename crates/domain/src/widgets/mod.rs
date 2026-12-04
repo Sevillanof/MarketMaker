@@ -156,6 +156,7 @@ const fn limits(min_w: u8, max_w: u8, min_h: u8, max_h: u8, w: u8, h: u8) -> Siz
         min_h,
         max_h,
         default: Size { w, h },
+        saved_min_w: min_w,
     }
 }
 

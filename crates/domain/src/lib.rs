@@ -592,6 +592,11 @@ pub struct SizeLimits {
     pub min_h: u8,
     pub max_h: u8,
     pub default: Size,
+    /// Ancho mínimo que se acepta al guardar. Suele ser `min_w`; es menor
+    /// cuando el mínimo subió y hay tiendas guardadas con bloques más
+    /// angostos (siguen abriendo y guardando; al achicarlos a mano ya no
+    /// bajan de `min_w`).
+    pub saved_min_w: u8,
 }
 
 impl SizeLimits {
@@ -612,7 +617,7 @@ impl SizeLimits {
     /// largos), el editor lo agranda más allá, igual que la tienda, que
     /// nunca recorta.
     pub fn accepts(&self, size: Size) -> bool {
-        (self.min_w..=self.max_w).contains(&size.w) && size.h >= self.min_h
+        (self.saved_min_w..=self.max_w).contains(&size.w) && size.h >= self.min_h
     }
 }
 

@@ -28,7 +28,9 @@
 .nw-benefits, .nw-categories, .nw-products { grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
 
 .mk-nw h4, .mk-nw h5, .mk-nw p { margin:0; }
-.mk-nw h4 { font:400 clamp(24px, 1.4rem + 1.2cqi, 38px)/1.12 var(--heading); letter-spacing:-.03em; overflow-wrap:anywhere; }
+.mk-nw h4 { font:400 clamp(24px, 1.4rem + 1.2cqi, 38px)/1.12 var(--heading); letter-spacing:-.03em; overflow-wrap:anywhere; text-wrap:balance; }
+/* Textos largos sin una palabra sola en la última línea. */
+.nw-hero-copy p, .nw-story-copy p { text-wrap:pretty; }
 .mk-nw img { display:block; max-width:100%; }
 .nw-kicker { color:var(--muted); font-size:10px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
 .nw-action { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:10px 16px; border-radius:var(--button-radius); background:var(--accent); color:var(--on-accent); font-size:12px; font-weight:750; line-height:1.3; }
@@ -54,7 +56,7 @@
 .nw-brand { font:700 26px/1 var(--heading); letter-spacing:-.045em; white-space:nowrap; }
 .nw-brand i { color:var(--accent); font-style:normal; }
 /* En un bloque angosto, con logo, el nombre no entra: queda solo el logo (el nombre sigue disponible para lectores de pantalla). */
-@container nw (max-width:480px) { .nw-brand:has(> img) > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; } }
+@container nw (max-width:460px) { .nw-brand:has(> img) > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; } }
 .nw-nav-links { display:flex; flex-wrap:wrap; justify-content:center; gap:12px 24px; font-size:12px; font-weight:600; }
 .nw-nav-icons { display:flex; gap:12px; white-space:nowrap; font-size:19px; line-height:1; }
 @container nw (min-width:701px) { .mk-d2 .nw-navigation .nw-nav-row { display:grid; grid-template-columns:1fr auto 1fr; gap:14px; padding:16px 0 0; } }
@@ -146,7 +148,8 @@
 .nw-product h5 { font-size:13px; line-height:1.35; overflow-wrap:anywhere; }
 .nw-product p { color:var(--muted); font-size:11px; margin-top:4px; }
 .nw-product strong { display:block; font-size:13px; margin-top:7px; white-space:nowrap; }
-.nw-product h5 { min-height:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* El nombre del producto usa hasta 2 líneas antes de cortarse con «…». */
+.nw-product h5 { min-height:0; overflow:hidden; overflow-wrap:break-word; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; }
 .nw-product .nw-installments { white-space:nowrap; }
 @container nw (min-width:701px) { .mk-d1 .nw-products .nw-product h5 { min-height:0; } }
 @container nw (max-width:700px) { .mk-m1 .nw-products .nw-product h5 { min-height:0; } }
@@ -372,6 +375,8 @@
 .nw-ph { text-decoration: none; visibility: hidden; }
 .nw-purchase-row { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; }
 .nw-purchase-row .nw-buy { align-self: flex-end; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Tarjeta muy angosta: menos relleno en el botón antes que cortar «Agregar al carrito». */
+@container card (max-width: 130px) { .nw-purchase-row .nw-buy { padding-inline: 3px; } }
 .nw-price strong { margin-top: 0; }
 /* «Flotante translúcida»: el panel nunca baja de 85 % para que el texto se lea sobre cualquier foto. */
 @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
@@ -574,3 +579,32 @@
 /* Categoría con subcategorías y Texto: el contenido queda centrado en el alto. */
 .mk-box.mk-catpage { justify-content:center; }
 .mk-box.mk-text { display:flex; flex-direction:column; justify-content:center; }
+
+/* Portada «Arco»: con la foto estirada al alto del bloque, el 50 % de radio
+   la volvía una cúpula aplastada en bloques bajos. Un radio enorme queda
+   siempre como semicírculo del ancho de la foto (el arco de la maqueta). */
+.mk-d3 .mk-nw-fit > .nw-hero-wrap > .nw-hero > .nw-hero-photo,
+.mk-m3 .mk-nw-fit > .nw-hero-wrap > .nw-hero > .nw-hero-photo { border-radius:9999px 9999px var(--radius) var(--radius); }
+
+/* Menú superior angosto (media pantalla): «Ingresar» queda solo con su ícono
+   antes que cortar el nombre de la tienda. */
+@container nw (max-width:700px) {
+  .nw-nav-icons .mk-account-nav:not(.btn-circle) { width:var(--size); padding-inline:0; }
+  .nw-nav-icons .mk-account-nav > span { display:none; }
+}
+@container nw (max-width:600px) {
+  .nw-brand { font-size:clamp(17px, 3.9cqi, 22px); }
+  .nw-nav-icons { gap:8px; }
+}
+/* Más angosto todavía: el botón del menú queda solo con su ícono (su nombre
+   para lectores de pantalla sigue siendo «Abrir el menú»). */
+@container nw (max-width:560px) {
+  .nw-nav-mobile-btn { font-size:0; gap:0; }
+  .nw-navigation { padding-inline:3%; }
+  .mk-m3 .nw-navigation .nw-nav-row { padding-inline:12px; }
+}
+/* Lista con foto al costado en un bloque muy angosto: la foto va arriba,
+   así el nombre, el precio y «Agregar al carrito» tienen todo el ancho. */
+@container nw (max-width:300px) {
+  .mk-m1 .nw-products .nw-product { grid-template-columns:minmax(0,1fr); gap:10px; }
+}

@@ -39,7 +39,7 @@ pub(crate) fn Section(
                     {title}
                     {(!help.is_empty()).then(|| view! { <ui::HelpTip id=format!("tip-{id}") label=title text=help/> })}
                 </h3>
-                {sub.map(|t| view! { <small class="ml-auto truncate text-[10px] font-normal text-base-content/55">{move || t.get()}</small> })}
+                {sub.map(|t| view! { <small class="ml-auto truncate text-[10px] font-normal text-base-content/70">{move || t.get()}</small> })}
             </summary>
             <div class="pb-3 pt-2.5">{children()}</div>
         </details>

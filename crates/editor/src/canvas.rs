@@ -664,8 +664,13 @@ pub(crate) fn Canvas(
                 if !d.moved && (cx - start_x).hypot(cy - start_y) < NewDrag::THRESHOLD_PX {
                     return;
                 }
-                let px = (cx - g.left() - offset_x) / k;
-                let py = (cy - g.top() - offset_y) / k;
+                // El bloque no se sale del lienzo (se metía debajo del panel
+                // de la derecha).
+                let node_w = nodes.iter().find(|n| n.id == d.id).map_or(0.0, |n| {
+                    f64::from(n.size.w) * layout_w / f64::from(GRID_COLS)
+                });
+                let px = ((cx - g.left() - offset_x) / k).clamp(0.0, (layout_w - node_w).max(0.0));
+                let py = ((cy - g.top() - offset_y) / k).max(0.0);
                 drag_pos.set(Some((px, py)));
                 let (x, y) = grid::cell_from_point(px, py, layout_w);
                 grid::move_node(&mut nodes, &d.id, x, y);
@@ -897,6 +902,11 @@ pub(crate) fn Canvas(
                         <div
                             data-theme="light"
                             class="mk-bar"
+                            // En un bloque bajo la barra tapaba su contenido: va
+                            // afuera, arriba (salvo el primero, que no tiene lugar).
+                            class:mk-bar-out=move || node.get().is_some_and(|n| {
+                                n.pos.y > 0 && f64::from(n.size.h) * f64::from(ROW_PX) * scale.get() < 110.0
+                            })
                             role="group"
                             aria-label=move || format!("Acciones de {}", label())
                             style=move || format!("--mk-unscale:{:.4}", 1.0 / scale.get().max(0.01))
