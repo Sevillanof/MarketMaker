@@ -493,7 +493,7 @@
 /* Accesos con foto en un bloque muy angosto: uno por fila, así el nombre
    de la categoría entra entero. */
 @container nw (max-width:560px) { .nw-categories { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } }
-@container nw (max-width:220px) { .nw-categories { grid-template-columns:1fr; } }
+@container nw (max-width:260px) { .nw-categories { grid-template-columns:1fr; } }
 
 /* Testimonios: la separación entre uno y otro sigue al alto del bloque.
    Al achicarlo quedan juntos (con un mínimo de aire) y al agrandarlo el
