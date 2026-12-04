@@ -64,6 +64,37 @@ const BRIDGE = fs.readFileSync('public/js/agent-bridge.js', 'utf8');
         await p.waitForTimeout(1500);
         await snap('6-estilo');
       }
+      // ---- Medición: cambiar 6 ajustes del panel Estilo y comprobar el lienzo ----
+      const probe = () => p.evaluate(() => {
+        const all = [...document.querySelectorAll('*')];
+        const el = all.filter((e) => (e.textContent || '').startsWith('Bienvenidos a nuestra tienda') && e.getBoundingClientRect().width > 300).pop();
+        const blocks = el ? [...el.closest('main, [data-canvas], div').parentElement.children].map((c) => c.getBoundingClientRect()) : [];
+        const r = el ? el.getBoundingClientRect() : null;
+        const bodyShot = document.body.getAttribute('style') || '';
+        return { banner: r && { left: Math.round(r.left), width: Math.round(r.width) }, huecos: blocks.slice(0, 4).map((b, i, a) => i ? Math.round(b.top - a[i - 1].bottom) : null), estiloRoot: (document.documentElement.getAttribute('style') || '').slice(0, 400) };
+      });
+      const antes = await probe();
+      log('probe-antes', antes);
+      // A) Playwright normal: una acción por llamada y el árbol de accesibilidad completo tras cada una
+      let aCalls = 0, aChars = 0;
+      const tree = async () => (await p.locator('body').ariaSnapshot()).length;
+      const stepA = async (f) => { await f(); aCalls++; aChars += await tree(); };
+      await stepA(() => p.getByRole('slider', { name: 'Espacio entre widgets' }).fill('24'));
+      await stepA(() => p.getByRole('slider', { name: 'Esquinas' }).fill('16'));
+      await stepA(() => p.getByRole('spinbutton', { name: 'Margen izquierda en píxeles' }).fill('32'));
+      await stepA(() => p.getByRole('spinbutton', { name: 'Margen derecha en píxeles' }).fill('32'));
+      await stepA(() => p.getByRole('switch', { name: 'Relieve sutil' }).click());
+      await stepA(() => p.getByRole('button', { name: 'Noche', exact: true }).click());
+      aCalls++; const pa = await probe(); aChars += JSON.stringify(pa).length;
+      log('MEDICION-A-playwright', { llamadas: aCalls, caracteres: aChars, resultado: pa });
+      // B) Puente: una llamada con todos los pasos + el estado del lienzo
+      const snapB = await p.evaluate(() => JSON.stringify(agent.snapshot()));
+      const resB = await act([
+        { ref: 'Espacio entre widgets', value: 12 }, { ref: 'Esquinas', value: 8 },
+        { ref: 'Margen izquierda en píxeles', value: 40 }, { ref: 'Margen derecha en píxeles', value: 40 },
+        { ref: 'Relieve sutil', action: 'check', value: false }, { ref: 'Cacao', action: 'click' }]);
+      const pb = await probe();
+      log('MEDICION-B-puente', { llamadas: 2, caracteres: JSON.stringify(resB).length + JSON.stringify(pb).length, snapshotInicialOpcional: snapB.length, resultado: resB, lienzo: pb });
     }
   } catch (e) { log('error', e.message); }
   log('server-log-cola', fs.readFileSync('server.log', 'utf8').slice(-1500));
