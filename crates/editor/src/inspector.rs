@@ -740,7 +740,7 @@ fn BlockSize(id: String, widget: Widget) -> impl IntoView {
                         class="range range-primary range-xs flex-1"
                         aria-label="Alto del bloque"
                         min=limits.min_h
-                        max=limits.max_h
+                        max=move || limits.max_h.max(size().h)
                         prop:value=move || size().h.to_string()
                         on:input=move |ev| {
                             let rows = event_target_value(&ev).parse::<i32>().unwrap_or(i32::from(size().h));
@@ -791,7 +791,7 @@ fn BlockSize(id: String, widget: Widget) -> impl IntoView {
                             type="number"
                             class="input input-sm w-full"
                             min=rows_to_px(limits.min_h)
-                            max=rows_to_px(limits.max_h)
+                            max=move || rows_to_px(limits.max_h.max(size().h))
                             step=ROW_PX
                             inputmode="numeric"
                             aria-describedby="mk-size-h-help"
@@ -807,7 +807,7 @@ fn BlockSize(id: String, widget: Widget) -> impl IntoView {
                             }
                         />
                         <span id="mk-size-h-help" class="text-xs text-base-content/75">
-                            {format!("Entre {} y {} px.", rows_to_px(limits.min_h), rows_to_px(limits.max_h))}
+                            {move || format!("Entre {} y {} px.", rows_to_px(limits.min_h), rows_to_px(limits.max_h.max(size().h)))}
                             {move || fixed_h.get().map(|t| view! { " " <span class="font-medium text-amber-800">{t}</span> })}
                         </span>
                     </label>

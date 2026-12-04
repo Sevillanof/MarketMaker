@@ -23,7 +23,7 @@ pub(super) const CONTACT_FIELDS: &[Field] = &[
 ];
 
 /// Ancho y alto mínimos, máximos y por defecto.
-pub(super) const LIMITS: SizeLimits = limits(24, 48, 36, 96, 48, 52);
+pub(super) const LIMITS: SizeLimits = limits(24, 48, 36, 72, 48, 52);
 
 /// Contenido de ejemplo, para que se vea bien sin configurar nada.
 pub(super) fn example() -> Widget {

@@ -606,6 +606,14 @@ impl SizeLimits {
     pub fn contains(&self, size: Size) -> bool {
         (self.min_w..=self.max_w).contains(&size.w) && (self.min_h..=self.max_h).contains(&size.h)
     }
+
+    /// Tamaño que se puede guardar. El alto máximo limita solo lo que se
+    /// arrastra a mano: si el contenido no entra (un bloque angosto, textos
+    /// largos), el editor lo agranda más allá, igual que la tienda, que
+    /// nunca recorta.
+    pub fn accepts(&self, size: Size) -> bool {
+        (self.min_w..=self.max_w).contains(&size.w) && size.h >= self.min_h
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -1275,7 +1283,7 @@ fn validate_nodes<'a>(
         }
 
         let l = node.widget.limits();
-        if !l.contains(node.size) {
+        if !l.accepts(node.size) {
             errors.push(format!(
                 "nodo {}: tamaño {}×{} fuera de los límites de {} ({}–{} columnas, {}–{} filas)",
                 node.id,
@@ -1844,7 +1852,7 @@ mod tests {
     #[test]
     fn clamp_respects_limits() {
         let l = Widget::defaults("Navbar").unwrap().limits();
-        assert_eq!(l.clamp(1, 90), Size { w: 24, h: 24 });
+        assert_eq!(l.clamp(1, 90), Size { w: 24, h: 16 });
         assert_eq!(l.clamp(80, 0), Size { w: 48, h: 12 });
     }
 
@@ -1892,8 +1900,13 @@ mod tests {
         let mut doc = example();
         doc.nodes[0].size = Size { w: 8, h: 48 };
         assert_invalid(&doc, "límites");
-        doc.nodes[0].size = Size { w: 48, h: 121 };
+        doc.nodes[0].size = Size { w: 48, h: 23 };
         assert_invalid(&doc, "límites");
+        // Más alto que el máximo sí: el editor lo agranda cuando el
+        // contenido no entra.
+        doc.nodes.truncate(1);
+        doc.nodes[0].size = Size { w: 48, h: 121 };
+        assert!(validate(&doc).is_ok(), "{:?}", validate(&doc));
     }
 
     #[test]

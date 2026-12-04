@@ -1415,8 +1415,8 @@ pub fn ContactWidget(props: ContactProps, editing: bool) -> impl IntoView {
                             <p class="text-sm font-semibold opacity-70">"La forma más rápida"</p>
                             <ChannelLink href=c.href external=c.external editing class="mk-wa flex min-h-12 items-center gap-3 rounded-field px-4 py-3 font-semibold">
                                 <Icon name="whatsapp" class="h-5 w-5 shrink-0"/>
-                                <span class="min-w-0 flex-1">"Escribinos por WhatsApp"</span>
-                                <Icon name="arrow-right" class="h-5 w-5 shrink-0"/>
+                                <span class="min-w-0 flex-1 @max-sm:text-sm">"Escribinos por WhatsApp"</span>
+                                <Icon name="arrow-right" class="h-5 w-5 shrink-0 @max-sm:hidden"/>
                             </ChannelLink>
                         })}
                         {(!channels.is_empty()).then(|| view! {
@@ -1430,9 +1430,9 @@ pub fn ContactWidget(props: ContactProps, editing: bool) -> impl IntoView {
                                         </span>
                                         <span class="min-w-0 flex-1">
                                             <span class="block font-semibold">{c.label}</span>
-                                            <span class="block text-sm opacity-70 [overflow-wrap:anywhere]">{c.value}</span>
+                                            <span class="block text-sm opacity-70 [overflow-wrap:anywhere] @max-sm:text-xs">{c.value}</span>
                                         </span>
-                                        <Icon name="arrow-right" class="h-4 w-4 shrink-0 opacity-50"/>
+                                        <Icon name="arrow-right" class="h-4 w-4 shrink-0 opacity-50 @max-sm:hidden"/>
                                     </ChannelLink>
                                 })
                                 .collect_view()}

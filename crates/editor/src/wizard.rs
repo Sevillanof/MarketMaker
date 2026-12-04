@@ -1105,7 +1105,7 @@ pub(crate) fn Wizard(products: StoredValue<Vec<Product>>, store_key: String) -> 
             </footer>
             <div class="mk-wiz-intro" class:is-off=move || !intro.get() role="group" aria-labelledby="mk-wiz-ih">
                 <div class="mk-wiz-card">
-                    <h3 id="mk-wiz-ih">"Vamos a armar tu página en 6 pasos"</h3>
+                    <h3 id="mk-wiz-ih">{format!("Vamos a armar tu página en {UI_STEPS} pasos")}</h3>
                     <p>"Es rápido. Después podés cambiar todo desde el editor."</p>
                     <ol>
                         <li style="--k:0"><b>"1"</b><span>"En cada paso mirá las opciones con las flechas ‹ ›."</span></li>
