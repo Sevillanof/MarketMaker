@@ -427,7 +427,7 @@ pub fn PassPage() -> impl IntoView {
     // arranque todo el programa de la página (WASM) solo para canjearlo.
     let query = use_query_map();
     let token = query.read_untracked().get("t").unwrap_or_default();
-    let pass = Resource::new(move || token.clone(), |t| use_pass(t));
+    let pass = Resource::new(move || token.clone(), use_pass);
     view! {
         <leptos_meta::Title text="Abriendo tu tienda · MarketMaker"/>
         <Shell>

@@ -74,9 +74,7 @@ pub fn ip_from(headers: &http::HeaderMap) -> String {
         .iter()
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(','))
-        .map(str::trim)
-        .filter(|ip| !ip.is_empty())
-        .last()
+        .map(str::trim).rfind(|ip| !ip.is_empty())
         .map(str::to_string)
         .unwrap_or_else(|| "local".into())
 }

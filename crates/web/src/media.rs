@@ -309,7 +309,7 @@ async fn save(
     }
     let new = db::media::NewMedia {
         id,
-        owner_id: owner_id,
+        owner_id,
         name: &name,
         width: processed.width,
         height: processed.height,

@@ -449,7 +449,7 @@ impl Typography {
             errors.push("Letras › Tamaño: Elegí una de las opciones.".into());
         }
         if self.scale != 0
-            && (!(SCALE_MIN..=SCALE_MAX).contains(&self.scale) || self.scale % SCALE_STEP != 0)
+            && (!(SCALE_MIN..=SCALE_MAX).contains(&self.scale) || !self.scale.is_multiple_of(SCALE_STEP))
         {
             errors.push(format!(
                 "Letras › Tamaño general: entre {SCALE_MIN} % y {SCALE_MAX} %."

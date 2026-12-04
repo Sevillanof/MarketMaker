@@ -1,5 +1,9 @@
 //! Tipos del panel y su validación. Sin Leptos y sin IO: compila a nativo y a WASM.
 
+// `from_str` de los tipos del dominio devuelve el valor por defecto si no entiende
+// el texto (no un error), así que no es el `FromStr` estándar.
+#![allow(clippy::should_implement_trait)]
+
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -12,6 +16,7 @@ mod layout;
 mod look;
 mod media;
 mod orders;
+mod place;
 mod shipping;
 mod site;
 mod starter;
@@ -31,6 +36,7 @@ pub use layout::*;
 pub use look::*;
 pub use media::*;
 pub use orders::*;
+pub use place::*;
 pub use shipping::*;
 pub use site::*;
 pub use starter::*;
@@ -773,7 +779,7 @@ fn migrate_removed_widgets(value: &mut serde_json::Value) {
     if has_removed(value.get("nodes")) {
         let example = templates::template_doc("editorial", "");
         if let Ok(serde_json::Value::Array(mut nodes)) =
-            serde_json::to_value(&example.nodes).map(|v| v)
+            serde_json::to_value(&example.nodes)
         {
             for n in &mut nodes {
                 if let Some(id) = n.get("id").and_then(|i| i.as_str()) {

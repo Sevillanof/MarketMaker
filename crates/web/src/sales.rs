@@ -372,11 +372,10 @@ fn DeliveryForm(slug: String, d: DeliverySettings) -> impl IntoView {
         // (antes no se guardaba nada y se perdían los otros cambios).
         let waiting_address =
             pickup.get_untracked() && address.with_untracked(|a| a.trim().is_empty());
-        if waiting_address && auto.get_untracked() {
-            if !shipping.get_untracked() {
+        if waiting_address && auto.get_untracked()
+            && !shipping.get_untracked() {
                 return;
             }
-        }
         save.dispatch(DeliverySettings {
             pickup_enabled: pickup.get_untracked() && !(waiting_address && auto.get_untracked()),
             pickup_address: address.get_untracked(),
@@ -748,15 +747,7 @@ fn AndreaniConnected(
     };
     // Cada cambio de un campo borra "✓ Guardado".
     Effect::new(move |first: Option<()>| {
-        (
-            sender.track(),
-            street.track(),
-            number.track(),
-            floor.track(),
-            city.track(),
-            enabled.track(),
-            services.track(),
-        );
+        sender.track(); street.track(); number.track(); floor.track(); city.track(); enabled.track(); services.track();
         if first.is_some() {
             dirty();
         }

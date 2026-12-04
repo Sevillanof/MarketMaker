@@ -73,13 +73,6 @@ const CATEGORY_ITEM: &[Field] = &[
     field("href", "Enlace", FieldKind::Url),
 ];
 
-const CATEGORY_RATIO_OPTIONS: &[(&str, &str)] = &[
-    ("1.25", "Apaisada (5:4)"),
-    ("1", "Cuadrada"),
-    ("0.8", "Vertical (4:5)"),
-    ("1.78", "Panorámica (16:9)"),
-];
-
 pub(super) const CATEGORIES_FIELDS: &[Field] = &[
     field("title", "Título", text(80)),
     field(

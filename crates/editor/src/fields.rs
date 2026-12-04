@@ -835,7 +835,7 @@ pub(crate) fn ImagePicker(
     /// Se eligió (o subió) una foto de Mis fotos.
     on_photo: Option<Callback<MediaItem>>,
 ) -> impl IntoView {
-    let photos = use_context::<MyPhotos>().unwrap_or_else(MyPhotos::new);
+    let photos = use_context::<MyPhotos>().unwrap_or_default();
     let open = RwSignal::new(false);
     let src = move || value.get().as_str().unwrap_or_default().to_string();
     let name = move || {
@@ -1494,7 +1494,7 @@ fn PhotoPopover(
     pick: Callback<String>,
     open: RwSignal<bool>,
 ) -> impl IntoView {
-    let photos = use_context::<MyPhotos>().unwrap_or_else(MyPhotos::new);
+    let photos = use_context::<MyPhotos>().unwrap_or_default();
     photos.ensure_loaded();
     let file_id = StoredValue::new(format!("{uid}-file"));
     let link_open = RwSignal::new(false);

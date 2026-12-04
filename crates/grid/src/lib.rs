@@ -59,6 +59,7 @@ pub fn add_node(nodes: &mut Vec<Node>, mut node: Node) {
 /// `skip` marca los bloques que no cuentan como "el anterior" ni como choque
 /// (el pie de página, que se empuja hacia abajo). Devuelve el id del bloque
 /// de al lado cuando lo ubicó.
+#[allow(clippy::result_large_err)]
 pub fn add_beside_last(
     nodes: &mut Vec<Node>,
     mut node: Node,
@@ -311,7 +312,7 @@ mod tests {
             ("Text", "medium") => (6, 3),
             ("Text", "full") => (12, 2),
             ("Banner", "full") => (12, 4),
-            ("FeaturedProduct", "small") => (3, 4),
+            ("Card", "small") => (3, 4),
             _ => panic!("tamaño de prueba desconocido"),
         };
         let mut n = Node::new(id, Widget::defaults(type_name).unwrap());
@@ -428,11 +429,11 @@ mod tests {
 
     #[test]
     fn resize_is_clamped_to_widget_limits() {
-        let mut nodes = vec![node("a", "FeaturedProduct", "small", 0, 0)];
+        let mut nodes = vec![node("a", "Card", "small", 0, 0)];
         resize_node(&mut nodes, "a", 1, 200);
         assert_eq!(nodes[0].size, Size { w: 8, h: 96 });
         resize_node(&mut nodes, "a", 48, 0);
-        assert_eq!(nodes[0].size, Size { w: 24, h: 36 });
+        assert_eq!(nodes[0].size, Size { w: 48, h: 36 });
         // La grilla fina deja tamaños intermedios.
         resize_node(&mut nodes, "a", 13, 41);
         assert_eq!(nodes[0].size, Size { w: 13, h: 41 });
@@ -455,7 +456,7 @@ mod tests {
         let mut nodes = vec![
             node("a", "Text", "small", 0, 3),
             node("b", "Text", "medium", 4, 7),
-            node("c", "FeaturedProduct", "small", 9, 12),
+            node("c", "Card", "small", 9, 12),
             node("d", "Banner", "full", 0, 20),
         ];
         compact(&mut nodes);
@@ -623,7 +624,7 @@ mod tests {
             node("t", "Text", "small", 0, 0),
             node("f", "Text", "full", 0, 2),
         ];
-        let tall = node("p", "FeaturedProduct", "small", 0, 0);
+        let tall = node("p", "Card", "small", 0, 0);
         assert_eq!(
             add_beside_last(&mut nodes, tall, |n| n.id == "f")
                 .ok()

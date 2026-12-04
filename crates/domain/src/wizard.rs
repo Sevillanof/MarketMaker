@@ -254,14 +254,9 @@ impl WizardPick {
         }
         self
     }
-
-    /// ¿El paso termina sin bloque? Ya no hay opciones sin bloque.
-    pub fn is_empty_choice(&self, _section: Section) -> bool {
-        false
-    }
 }
 
-fn existing_of<'a>(doc: &'a PageDoc, section: Section) -> Option<&'a Node> {
+fn existing_of(doc: &PageDoc, section: Section) -> Option<&Node> {
     doc.nodes
         .iter()
         .filter(|n| Section::of(&n.widget) == Some(section))
