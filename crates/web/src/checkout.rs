@@ -440,73 +440,25 @@ pub async fn send_order(form: CheckoutForm) -> Result<PlaceOrder, ServerFnError>
             });
         }
     }
-    let changed = |message: String| {
-        Ok(PlaceOrder::CartChanged {
-            message,
-            remove: Vec::new(),
-        })
-    };
-    // El problema es de un renglón del carrito: la compra ofrece quitarlo.
-    let changed_line = |message: String, line: &str| {
-        Ok(PlaceOrder::CartChanged {
-            message,
-            remove: vec![line.to_string()],
-        })
-    };
     let mut ids = Vec::new();
     for (line, _) in &form.lines {
         let (id, _, _) = domain::parse_line_id(line);
         match uuid::Uuid::parse_str(id) {
             Ok(id) => ids.push(id),
-            Err(_) => return changed("Un producto del carrito ya no está en la tienda.".into()),
+            Err(_) => {
+                return Ok(domain::cart_changed(
+                    "Un producto del carrito ya no está en la tienda.",
+                ))
+            }
         }
     }
     let products = db::products::by_ids(&pool, tenant.id, &ids)
         .await
         .map_err(internal)?;
-    let mut items = Vec::new();
-    for (line, qty) in &form.lines {
-        let (id, color, size) = domain::parse_line_id(line);
-        let Some(base) = products
-            .iter()
-            .find(|p| p.id == id && p.visible && !p.example)
-        else {
-            return changed(
-                "Un producto del carrito ya no está en la tienda. Revisá el carrito.".into(),
-            );
-        };
-        // Con variantes, el renglón es una combinación de color y talle.
-        let variant = base.has_variants() || !color.is_empty() || !size.is_empty();
-        let p = if variant {
-            match base.for_variant(color, size) {
-                Some(p) => p,
-                None => {
-                    return changed_line(
-                        format!(
-                            "\"{}\" cambió sus colores o talles. Quitalo y elegilo de nuevo en la tienda.",
-                            base.name
-                        ),
-                        line,
-                    )
-                }
-            }
-        } else {
-            base.clone()
-        };
-        let p = &p;
-        if !p.in_stock {
-            return changed_line(format!("\"{}\" se agotó mientras comprabas.", p.name), line);
-        }
-        items.push(domain::OrderItem {
-            product_id: base.id.clone(),
-            name: p.name.clone(),
-            image_url: p.image_url.clone(),
-            unit_cents: p.price_cents,
-            qty: (*qty).min(widgets::cart::MAX_QTY),
-            color: color.to_string(),
-            size: size.to_string(),
-        });
-    }
+    let items = match domain::items_from_cart(&form.lines, &products, widgets::cart::MAX_QTY) {
+        Ok(items) => items,
+        Err(problem) => return Ok(problem),
+    };
     // Con Andreani: el envío se cobra con la cotización de recién (la misma
     // que vio el comprador) y la sucursal tiene que existir.
     let invalid = |field: &str, message: &str| {
@@ -518,12 +470,10 @@ pub async fn send_order(form: CheckoutForm) -> Result<PlaceOrder, ServerFnError>
         })
     };
     let items_total: i64 = items.iter().map(domain::OrderItem::total_cents).sum();
-    if let Some(min) = delivery.min_order_cents.filter(|m| items_total < *m) {
-        return changed(format!(
-            "El pedido mínimo es {}. Agregá {} más.",
-            format_price(min),
-            format_price(domain::missing_cents(min, items_total))
-        ));
+    if let Some(problem) =
+        domain::min_order_problem(delivery.min_order_cents, items_total, format_price)
+    {
+        return Ok(problem);
     }
     let mut shipment = None;
     let mut shipping_cents = domain::shipping_for(form.delivery, &delivery, items_total);
@@ -571,11 +521,8 @@ pub async fn send_order(form: CheckoutForm) -> Result<PlaceOrder, ServerFnError>
         shipping_cents = cents;
         shipment = Some(s);
     }
-    // Un pedido sin nada para pagar (productos gratis y envío sin costo) no
-    // pasa por Mercado Pago: queda para coordinar con la tienda.
-    if items_total + shipping_cents == 0 && form.pay == domain::PayMethod::MercadoPago {
-        form.pay = domain::PayMethod::Coordinate;
-    }
+    // Sin nada para pagar no pasa por Mercado Pago (ver `domain::pay_for_total`).
+    form.pay = domain::pay_for_total(form.pay, items_total, shipping_cents);
     let pay_online = form.pay == domain::PayMethod::MercadoPago;
     let subtotal: i64 = items.iter().map(domain::OrderItem::total_cents).sum();
     // El cupón que escribió el comprador: se revisa de nuevo acá, con los
@@ -638,26 +585,8 @@ pub async fn send_order(form: CheckoutForm) -> Result<PlaceOrder, ServerFnError>
         db::orders::Created::CouponGone => {
             return invalid("coupon", "Este cupón ya no tiene usos disponibles.")
         }
-        db::orders::Created::Short { name, left: 0 } => {
-            // El renglón del carrito con ese producto, para ofrecer quitarlo.
-            let line = items
-                .iter()
-                .position(|i| i.name == name)
-                .and_then(|i| form.lines.get(i));
-            return match line {
-                Some((line, _)) => {
-                    changed_line(format!("\"{name}\" se agotó mientras comprabas."), line)
-                }
-                None => changed(format!(
-                    "\"{name}\" se agotó. Sacalo del carrito para seguir."
-                )),
-            };
-        }
         db::orders::Created::Short { name, left } => {
-            return changed(format!(
-                "De \"{name}\" {} {left}. Bajá la cantidad en el carrito para seguir.",
-                if left == 1 { "queda" } else { "quedan" }
-            ))
+            return Ok(domain::short_stock(&items, &form.lines, &name, left))
         }
     };
     if !pay_online {
