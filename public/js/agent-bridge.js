@@ -1,8 +1,9 @@
-// Puente para agentes (solo desarrollo): window.agent.snapshot() / act().
+// Puente para agentes: window.agent.snapshot() / act() / audit().
 // Usa los nombres accesibles que ya tienen los controles (label, aria-label),
-// sin atributos extra. Se carga con ?agent=1 o localStorage.mkAgent=1.
+// sin atributos extra. Se carga con ?agent=1 o localStorage.mkAgent=1 (ver el
+// cargador en la cabecera de la página); los visitantes comunes no lo cargan.
 (() => {
-  const SEL = 'input,select,textarea,button,[role=switch],[role=tab],[role=slider]';
+  const SEL = 'input:not([type=hidden]),select,textarea,button,summary,a[href],[contenteditable=true],[role=switch],[role=tab],[role=slider],[role=button],[role=menuitem],[role=option],[role=checkbox],[role=radio]';
   const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const nameOf = (el) => {
     const al = el.getAttribute('aria-label');
@@ -14,7 +15,7 @@
       l.querySelectorAll('output,input,select').forEach((n) => n.remove());
       return norm(l.textContent);
     }
-    return norm(el.textContent) || el.getAttribute('title') || el.getAttribute('placeholder') || '';
+    return norm(el.textContent) || norm(el.getAttribute('title')) || norm(el.getAttribute('placeholder')) || norm(el.querySelector('img[alt]')?.getAttribute('alt')) || '';
   };
   const valueOf = (el) => {
     if (el.type === 'checkbox' || el.getAttribute('role') === 'switch')
@@ -22,9 +23,10 @@
     if (el.tagName === 'BUTTON') return undefined;
     return el.getAttribute('aria-valuetext') || el.value;
   };
-  const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-  const controls = () => [...document.querySelectorAll(SEL)].filter(visible)
-    .map((el) => ({ el, name: nameOf(el) })).filter((c) => c.name);
+  const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length)
+    && !el.closest('dialog:not([open]),[inert],[aria-hidden=true],[hidden]');
+  const all = () => [...document.querySelectorAll(SEL)].filter(visible).map((el) => ({ el, name: nameOf(el) }));
+  const controls = () => all().filter((c) => c.name);
   const find = (ref) => {
     const all = controls();
     const r = ref.toLowerCase();
@@ -45,7 +47,16 @@
     const cs = el && getComputedStyle(el);
     return [sel, cs ? Object.fromEntries(props.map((p) => [p, cs.getPropertyValue(p)])) : null];
   }));
+  const audit = () => {
+    const list = all();
+    const sinNombre = list.filter((c) => !c.name).map((c) => c.el.outerHTML.replace(/\s+/g, ' ').slice(0, 140));
+    const cuenta = {};
+    list.filter((c) => c.name).forEach((c) => { cuenta[c.name] = (cuenta[c.name] || 0) + 1; });
+    const repetidos = Object.fromEntries(Object.entries(cuenta).filter(([, n]) => n > 1));
+    return { controles: list.length, sinNombre, repetidos };
+  };
   window.agent = {
+    audit,
     snapshot: () => controls().map((c) => ({ name: c.name, role: c.el.getAttribute('role') || c.el.type || c.el.tagName.toLowerCase(), value: valueOf(c.el) })),
     async act({ steps, measure: m }) {
       const before = state();

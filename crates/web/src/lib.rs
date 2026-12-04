@@ -85,6 +85,13 @@ if(!e||e.disabled||(e.form&&e.type=='submit')||e.hasAttribute('popovertarget')||
 e.setAttribute('data-mk-wait','');e.setAttribute('aria-busy','true');q.push(e);
 if(q.length==1){t0=Date.now();n=0;tick()}},true)})()"#;
 
+/// Puente para agentes (`public/js/agent-bridge.js`): solo se carga si la
+/// dirección lleva `?agent=1` (queda guardado en ese navegador) o si el
+/// navegador ya lo tiene guardado. Los visitantes comunes no lo bajan.
+const AGENT_LOADER: &str = r#"try{if(/[?&]agent=1(&|$)/.test(location.search))localStorage.mkAgent='1';
+if(localStorage.mkAgent==='1'){var a=document.createElement('script');a.src='/js/agent-bridge.js?v=1';document.head.appendChild(a)}}catch(e){}"#;
+
+
 pub fn shell(options: LeptosOptions) -> impl IntoView {
     view! {
         <!DOCTYPE html>
@@ -95,6 +102,7 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
                 <AutoReload options=options.clone()/>
                 <leptos_meta::HashedStylesheet options=options.clone() id="leptos"/>
                 <script inner_html=KEEP_TAPS></script>
+                <script inner_html=AGENT_LOADER></script>
                 <HydrationScripts options=options.clone()/>
                 {editor_preload(&options)}
                 <MetaTags/>

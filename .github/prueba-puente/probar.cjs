@@ -1,104 +1,117 @@
-// Prueba del puente window.agent contra la app real (corre en GitHub Actions).
+// Recorre la app real con el puente window.agent: crea cuenta y tienda, visita
+// cada pantalla y cada panel del editor, y anota controles sin nombre o repetidos.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const BASE = 'http://127.0.0.1:3000';
 const OUT = 'prueba-salida';
 fs.mkdirSync(OUT, { recursive: true });
-const BRIDGE = fs.readFileSync('public/js/agent-bridge.js', 'utf8');
+const log = (k, v) => { const t = typeof v === 'string' ? v : JSON.stringify(v); console.log(k, t); fs.appendFileSync(OUT + '/log.txt', k + ' ' + t + '\n'); };
+
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
-  await ctx.addInitScript(BRIDGE);
+  // Por defecto el puente se carga desde la propia app (localStorage.mkAgent).
+  await ctx.addInitScript(() => { try { localStorage.mkAgent = '1'; } catch (e) {} });
   const p = await ctx.newPage();
-  const log = (k, v) => { console.log(k, typeof v === 'string' ? v : JSON.stringify(v)); fs.appendFileSync(OUT + '/log.txt', k + ' ' + JSON.stringify(v) + '\n'); };
-  p.on('framenavigated', (f) => { if (f === p.mainFrame()) log('nav', f.url()); });
   let pase = null;
-  p.on('requestfailed', (r) => { log('reqfail', r.url().slice(0, 200)); if (/\/entrar\/pase/.test(r.url())) pase = r.url(); });
-  const snap = async (name) => {
-    await p.waitForTimeout(2000);
-    log(name + '-url', p.url());
-    log(name + '-snapshot', await p.evaluate(() => window.agent && window.agent.snapshot()).catch((e) => e.message));
-    await p.screenshot({ path: `${OUT}/${name}.png` });
+  p.on('framenavigated', (f) => { if (f === p.mainFrame()) log('nav', f.url()); });
+  p.on('requestfailed', (r) => { if (/\/entrar\/pase/.test(r.url())) pase = r.url(); });
+  p.on('pageerror', (e) => log('pageerror', e.message.slice(0, 200)));
+
+  const ready = async () => {
+    await p.waitForLoadState('networkidle').catch(() => {});
+    await p.waitForFunction(() => window.agent, null, { timeout: 15000 }).catch(() => log('SIN-PUENTE', p.url()));
+    await p.waitForTimeout(1500);
   };
-  const EMAIL = 'prueba@example.com';
+  const audit = async (name) => {
+    await ready();
+    const r = await p.evaluate(() => (window.agent ? window.agent.audit() : { error: 'sin puente' })).catch((e) => ({ error: e.message }));
+    log('AUDIT ' + name, { url: p.url(), controles: r.controles, sinNombre: (r.sinNombre || []).slice(0, 25), nSinNombre: (r.sinNombre || []).length, repetidos: r.repetidos, error: r.error });
+  };
+  const act = async (steps, m) => {
+    try { return await p.evaluate(([st, mm]) => agent.act({ steps: st, measure: mm }), [steps, m]); }
+    catch (e) { await p.waitForLoadState('networkidle').catch(() => {}); return { navegó: true, msg: e.message.slice(0, 80) }; }
+  };
+  const go = async (path, name) => { await p.goto(BASE + path, { waitUntil: 'networkidle' }).catch((e) => log('goto-error ' + path, e.message.slice(0, 120))); await audit(name || path); };
+
   try {
-    await p.goto(BASE + '/entrar?crear', { waitUntil: 'networkidle' });
-    await p.getByLabel('Email').fill(EMAIL);
+    // ---- Entrar y registro ----
+    await go('/entrar', 'entrar');
+    await go('/entrar?crear', 'entrar-crear');
+    await p.getByLabel('Email').fill('prueba@example.com');
     await p.getByRole('button', { name: 'Mandarme el enlace' }).click();
     await p.waitForTimeout(2500);
-    await snap('1-enlace-pedido');
-    const sl = fs.readFileSync('server.log', 'utf8');
-    const m = sl.match(/Enlace para elegir contraseña de \S+: (\S+)/);
-    log('enlace', m ? m[1] : 'NO ENCONTRADO');
-    if (m) {
-      await p.goto(m[1].replace(/^https?:\/\/[^/]+/, BASE), { waitUntil: 'networkidle' });
-      await snap('2-elegir-clave');
-      await p.evaluate(() => agent.act({ steps: [{ ref: 'Tu nombre', value: 'Prueba' }, { ref: 'Contraseña nueva', value: 'Clave-de-prueba-123' }, { ref: 'Crear cuenta y entrar', action: 'click' }] })).then((r) => log('act-registro', r));
-      await p.waitForTimeout(4000);
-      await snap('3-despues-de-crear');
-      await p.evaluate(() => agent.act({ steps: [{ ref: 'Nombre de la tienda', value: 'Tienda Prueba' }, { ref: 'Dirección web', value: 'prueba' }, { ref: 'Crear mi tienda', action: 'click' }] })).then((r) => log('act-tienda', r));
-      await p.waitForTimeout(6000);
-      await snap('4-despues-de-tienda');
-      const act = async (steps, m) => {
-        try { return await p.evaluate(([st, mm]) => agent.act({ steps: st, measure: mm }), [steps, m]); }
-        catch (e) { await p.waitForLoadState('networkidle').catch(() => {}); return { navegó: true, msg: e.message.slice(0, 80) }; }
-      };
-      await act([{ ref: 'Saltar', action: 'click' }]).then((r) => log('act-saltar', r));
-      await p.waitForTimeout(3000);
-      log('url-tras-saltar', p.url());
-      await act([{ ref: 'DiseñoAbre el editor', action: 'click' }]).then((r) => log('act-editar', r));
-      await p.waitForTimeout(4000);
-      if (pase) {
-        await p.goto(pase.replace('https://', 'http://'), { waitUntil: 'networkidle' }).catch((e) => log('goto-pase-error', e.message));
-        await p.waitForTimeout(12000);
-      }
-      await snap('5-editor');
-      const names = await p.evaluate(() => agent.snapshot().map((c) => c.name));
-      for (const re of [/estilo/i, /tienda/i, /tema/i]) {
-        const n = names.find((x) => re.test(x));
-        log('candidato ' + re, n || 'NO HAY');
-      }
-      const est = names.find((n) => /estilo/i.test(n)) || names.find((n) => /mi tienda/i.test(n));
-      if (est) {
-        await act([{ ref: est, action: 'click' }]).then((r) => log('act-estilo', r));
-        await p.waitForTimeout(1500);
-        await snap('6-estilo');
-      }
-      // ---- Medición: cambiar 6 ajustes del panel Estilo y comprobar el lienzo ----
-      const probe = () => p.evaluate(() => {
-        const hit = [...document.querySelectorAll('h1,h2,h3,p,span,div')].filter((e) => e.children.length === 0 && (e.textContent || '').includes('Bienvenidos a nuestra tienda')).pop();
-        if (!hit) return { error: 'no encontré el banner' };
-        let blk = hit;
-        while (blk.parentElement && blk.parentElement.children.length < 3) blk = blk.parentElement;
-        const sibs = [...blk.parentElement.children].map((c) => c.getBoundingClientRect()).filter((r) => r.height > 0);
-        const r = blk.getBoundingClientRect();
-        const cs = getComputedStyle(blk.parentElement);
-        return { banner: { left: Math.round(r.left), width: Math.round(r.width) }, huecos: sibs.slice(0, 5).map((b, i, a) => (i ? Math.round(b.top - a[i - 1].bottom) : null)), esquinas: getComputedStyle(blk).borderRadius, gap: cs.gap, padding: cs.padding };
-      });
-      const antes = await probe();
-      log('probe-antes', antes);
-      // A) Playwright normal: una acción por llamada y el árbol de accesibilidad completo tras cada una
-      let aCalls = 0, aChars = 0;
-      const tree = async () => (await p.locator('body').ariaSnapshot()).length;
-      const stepA = async (f) => { await f(); aCalls++; aChars += await tree(); };
-      await stepA(() => p.getByRole('slider', { name: 'Espacio entre widgets' }).fill('24'));
-      await stepA(() => p.getByRole('slider', { name: 'Esquinas' }).fill('16'));
-      await stepA(() => p.getByRole('spinbutton', { name: 'Margen izquierda en píxeles' }).fill('32'));
-      await stepA(() => p.getByRole('spinbutton', { name: 'Margen derecha en píxeles' }).fill('32'));
-      await stepA(() => p.getByRole('switch', { name: 'Relieve sutil' }).click({ force: true, timeout: 5000 }));
-      await stepA(() => p.getByRole('button', { name: 'Noche', exact: true }).click({ force: true, timeout: 5000 }));
-      aCalls++; const pa = await probe(); aChars += JSON.stringify(pa).length;
-      log('MEDICION-A-playwright', { llamadas: aCalls, caracteres: aChars, resultado: pa });
-      // B) Puente: una llamada con todos los pasos + el estado del lienzo
-      const snapB = await p.evaluate(() => JSON.stringify(agent.snapshot()));
-      const resB = await act([
-        { ref: 'Espacio entre widgets', value: 12 }, { ref: 'Esquinas', value: 8 },
-        { ref: 'Margen izquierda en píxeles', value: 40 }, { ref: 'Margen derecha en píxeles', value: 40 },
-        { ref: 'Relieve sutil', action: 'check', value: false }, { ref: 'Cacao', action: 'click' }]);
-      const pb = await probe();
-      log('MEDICION-B-puente', { llamadas: 2, caracteres: JSON.stringify(resB).length + JSON.stringify(pb).length, snapshotInicialOpcional: snapB.length, resultado: resB, lienzo: pb });
+    await audit('enlace-enviado');
+    const m = fs.readFileSync('server.log', 'utf8').match(/Enlace para elegir contraseña de \S+: (\S+)/);
+    await p.goto(m[1].replace(/^https?:\/\/[^/]+/, BASE), { waitUntil: 'networkidle' });
+    await audit('elegir-clave');
+    await act([{ ref: 'Tu nombre', value: 'Prueba' }, { ref: 'Contraseña nueva', value: 'Clave-de-prueba-123' }, { ref: 'Crear cuenta y entrar', action: 'click' }]);
+    await p.waitForTimeout(4000);
+    await audit('crear-tienda');
+    await act([{ ref: 'Nombre de la tienda', value: 'Tienda Prueba' }, { ref: 'Dirección web', value: 'prueba' }, { ref: 'Crear mi tienda', action: 'click' }]);
+    await p.waitForTimeout(7000);
+    await ready();
+    await act([{ ref: 'Saltar', action: 'click' }]);
+    await p.waitForTimeout(1500);
+
+    // ---- Panel de la tienda ----
+    for (const s of ['', '/productos', '/pedidos', '/cobros', '/cupones', '/ventas', '/datos']) await go('/tienda/prueba' + s, 'panel' + (s || '/inicio'));
+    await go('/cuenta', 'cuenta');
+    await go('/mis-fotos', 'mis-fotos');
+    await go('/terminos', 'terminos');
+    await go('/comprar', 'comprar');
+    await go('/mi-cuenta/entrar', 'mi-cuenta-entrar');
+
+    // ---- Editor (vive en el subdominio de la tienda) ----
+    await go('/tienda/prueba', 'volver-al-panel');
+    await act([{ ref: 'DiseñoAbre el editor', action: 'click' }]);
+    await p.waitForTimeout(4000);
+    if (pase) await p.goto(pase.replace('https://', 'http://'), { waitUntil: 'networkidle' }).catch((e) => log('goto-pase-error', e.message));
+    await p.waitForTimeout(12000);
+    await audit('editor-inicio');
+    for (const tab of ['Páginas', 'Bloques', 'Agregar', 'Estilo', 'Empezar']) {
+      const r = await act([{ ref: tab, action: 'click' }]);
+      if (!r.ok) log('tab-no-abre ' + tab, r);
+      await p.waitForTimeout(1500);
+      await audit('editor-' + tab);
     }
-  } catch (e) { log('error', e.message); }
-  log('server-log-cola', fs.readFileSync('server.log', 'utf8').slice(-1500));
+    // Ajustes rápidos de cada bloque y su panel completo
+    const bloques = await p.evaluate(() => agent.snapshot().filter((c) => /^Ajustes rápidos de/.test(c.name)).map((c) => c.name));
+    log('bloques', bloques);
+    for (const n of bloques) {
+      const r = await act([{ ref: n, action: 'click' }]);
+      await p.waitForTimeout(1500);
+      await audit('bloque ' + n);
+      if (!r.ok) log('bloque-no-abre ' + n, r);
+    }
+    // Vista previa, celular
+    await act([{ ref: 'Celular', action: 'click' }]); await p.waitForTimeout(1000); await audit('editor-celular');
+    await act([{ ref: 'Computadora', action: 'click' }]); await p.waitForTimeout(500);
+    await act([{ ref: 'Vista previa', action: 'click' }]); await p.waitForTimeout(1500); await audit('editor-vista-previa');
+    await act([{ ref: 'Editar', action: 'click' }]); await p.waitForTimeout(1000);
+
+    // ---- Medición en el panel Estilo ----
+    await act([{ ref: 'Estilo', action: 'click' }]); await p.waitForTimeout(1500);
+    const probe = () => p.evaluate(() => {
+      const hits = [...document.querySelectorAll('body *')].filter((e) => (e.textContent || '').includes('Bienvenidos a nuestra tienda'));
+      const hit = hits.sort((a, b) => a.textContent.length - b.textContent.length)[0];
+      if (!hit) return { error: 'no encontré el banner' };
+      let blk = hit;
+      while (blk.parentElement && blk.parentElement.children.length < 3) blk = blk.parentElement;
+      const sibs = [...blk.parentElement.children].map((c) => c.getBoundingClientRect()).filter((r) => r.height > 0);
+      const r = blk.getBoundingClientRect();
+      const cs = getComputedStyle(blk.parentElement);
+      return { banner: { left: Math.round(r.left), width: Math.round(r.width) }, huecos: sibs.slice(0, 5).map((x, i, a) => (i ? Math.round(x.top - a[i - 1].bottom) : null)), esquinas: getComputedStyle(blk).borderRadius, gap: cs.gap, padding: cs.padding };
+    });
+    log('probe-antes', await probe());
+    const resB = await act([
+      { ref: 'Espacio entre widgets', value: 30 }, { ref: 'Esquinas', value: 16 },
+      { ref: 'Margen izquierda en píxeles', value: 60 }, { ref: 'Margen derecha en píxeles', value: 60 },
+      { ref: 'Relieve sutil', action: 'check', value: false }]);
+    log('MEDICION-B-puente', { resultado: resB, lienzo: await probe() });
+    // Clic normal (sin forzar) en el interruptor, para ver por qué falló antes
+    try { await p.getByRole('switch', { name: 'Relieve sutil' }).click({ timeout: 6000 }); log('switch-clic-normal', 'ok'); }
+    catch (e) { log('switch-clic-normal', 'FALLÓ: ' + e.message.slice(0, 700)); }
+  } catch (e) { log('error', e.message.slice(0, 400)); }
   await b.close();
 })();
