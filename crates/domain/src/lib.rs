@@ -1852,7 +1852,7 @@ mod tests {
     #[test]
     fn clamp_respects_limits() {
         let l = Widget::defaults("Navbar").unwrap().limits();
-        assert_eq!(l.clamp(1, 90), Size { w: 24, h: 24 });
+        assert_eq!(l.clamp(1, 90), Size { w: 24, h: 16 });
         assert_eq!(l.clamp(80, 0), Size { w: 48, h: 12 });
     }
 

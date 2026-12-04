@@ -26,7 +26,7 @@ pub(super) const TAG_FILTER_FIELDS: &[Field] = &[
 ];
 
 /// Ancho y alto mínimos, máximos y por defecto.
-pub(super) const LIMITS: SizeLimits = limits(12, 48, 20, 96, 48, 36);
+pub(super) const LIMITS: SizeLimits = limits(12, 48, 20, 40, 48, 26);
 
 /// Contenido de ejemplo, para que se vea bien sin configurar nada.
 pub(super) fn example() -> Widget {

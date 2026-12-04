@@ -487,9 +487,87 @@
 .mk-nw-fit > .nw-ann:only-child { display:flex; flex-direction:column; justify-content:center; }
 .mk-nw-fit > .nw-navigation:only-child { display:flex; flex-direction:column; }
 .mk-nw-fit > .nw-navigation:only-child > .nw-nav-row { flex:1 0 auto; }
-.mk-nw-fit > .nw-benefits:only-child { align-content:center; }
+.mk-nw-fit > .nw-benefits:only-child { align-content:space-evenly; }
 .mk-nw-fit > .nw-section:only-child:has(> .nw-story, > .nw-categories) { display:flex; flex-direction:column; justify-content:center; }
 
 /* Accesos con foto en un bloque muy angosto: uno por fila, así el nombre
    de la categoría entra entero. */
+@container nw (max-width:560px) { .nw-categories { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } }
 @container nw (max-width:220px) { .nw-categories { grid-template-columns:1fr; } }
+
+/* Testimonios: la separación entre uno y otro sigue al alto del bloque.
+   Al achicarlo quedan juntos (con un mínimo de aire) y al agrandarlo el
+   espacio se reparte parejo entre todos; nunca se corta un testimonio. */
+.mk-nw-fit:has(> .nw-testimonial) { display:flex; flex-direction:column; }
+.mk-nw-fit > .nw-testimonial { flex:1 0 auto; display:flex; flex-direction:column; justify-content:center; padding-block:16px; }
+.mk-nw-fit > .nw-testimonial > .nw-testimonial-inner { width:100%; margin-block:0; }
+
+/* Alto adaptable: al achicar o agrandar el alto de un bloque, el widget
+   se acomoda a ese alto en vez de dejar espacio vacío o tener un alto fijo.
+   Las fotos llenan el alto que sobra (con un mínimo) y las listas reparten
+   el espacio entre sus filas. El alto natural (lo mínimo para que entre
+   todo) es lo que mide el editor para no dejar achicar de más. */
+
+/* Portada: la foto deja de tener proporción fija y llena el alto. */
+.mk-nw-fit > .nw-hero-wrap > .nw-hero > .nw-hero-photo { aspect-ratio:auto; height:100%; min-height:200px; max-height:none; }
+@container nw (max-width:700px) {
+  :is(.mk-m1, .mk-m3) .mk-nw-fit > .nw-hero-wrap > .nw-hero { grid-template-rows:auto minmax(0,1fr); }
+  .mk-nw-fit > .nw-hero-wrap > .nw-hero > .nw-hero-photo { min-height:160px; }
+}
+
+/* Tarjeta: la tarjeta llena el bloque y la foto crece con el alto. */
+.mk-nw-fit > .nw-section > .nw-story { flex:1 0 auto; }
+.mk-nw-fit > .nw-section > .nw-story > .nw-img { aspect-ratio:auto; height:100%; min-height:200px; }
+@container nw (min-width:701px) {
+  .mk-d2 .mk-nw-fit > .nw-section > .nw-story { display:flex; flex-direction:column; }
+  .mk-d2 .mk-nw-fit > .nw-section > .nw-story > .nw-img { flex:1 0 140px; height:auto; min-height:140px; }
+  .mk-d3 .mk-nw-fit > .nw-section > .nw-story { align-items:center; }
+  .mk-d3 .mk-nw-fit > .nw-section > .nw-story > .nw-img { aspect-ratio:1; height:auto; min-height:0; }
+}
+@container nw (max-width:700px) {
+  :is(.mk-m1, .mk-m2) .mk-nw-fit > .nw-section > .nw-story { display:flex; flex-direction:column; }
+  :is(.mk-m1, .mk-m2) .mk-nw-fit > .nw-section > .nw-story > .nw-img { flex:1 0 140px; height:auto; min-height:140px; }
+  .mk-m3 .mk-nw-fit > .nw-section > .nw-story { align-items:center; }
+  .mk-m3 .mk-nw-fit > .nw-section > .nw-story > .nw-img { aspect-ratio:1; height:auto; min-height:0; }
+}
+
+/* Accesos con foto: las fotos se estiran con el alto (los círculos quedan
+   círculos y se centran). */
+.mk-nw-fit > .nw-section > .nw-categories { flex:1 0 auto; grid-auto-rows:1fr; }
+.mk-nw-fit > .nw-section > .nw-categories > .nw-category { display:flex; flex-direction:column; }
+.mk-nw-fit > .nw-section > .nw-categories > .nw-category > .nw-img { aspect-ratio:auto; flex:1 0 130px; min-height:130px; }
+@container nw (min-width:701px) {
+  .mk-d3 .mk-nw-fit > .nw-section > .nw-categories > .nw-category { justify-content:center; }
+  .mk-d3 .mk-nw-fit > .nw-section > .nw-categories > .nw-category > .nw-img { aspect-ratio:1; flex:none; min-height:0; }
+}
+@container nw (max-width:700px) {
+  .mk-m3 .mk-nw-fit > .nw-section > .nw-categories > .nw-category { justify-content:center; }
+  .mk-m3 .mk-nw-fit > .nw-section > .nw-categories > .nw-category > .nw-img { aspect-ratio:1; flex:none; min-height:0; }
+}
+
+/* Preguntas frecuentes: cada pregunta ocupa una parte igual del alto (las
+   líneas quedan parejas); en las enmarcadas crece el espacio entre recuadros. */
+.mk-nw-fit > .nw-faq:only-child { display:flex; flex-direction:column; }
+.mk-nw-fit > .nw-faq:only-child > .nw-faq-wrap { flex:1 0 auto; display:flex; flex-direction:column; }
+.mk-nw-fit > .nw-faq > .nw-faq-wrap > details { flex:1 0 auto; display:flex; flex-direction:column; justify-content:center; }
+@container nw (min-width:701px) {
+  .mk-d2 .mk-nw-fit > .nw-faq > .nw-faq-wrap { justify-content:space-between; }
+  .mk-d2 .mk-nw-fit > .nw-faq > .nw-faq-wrap > details { flex:none; }
+  .mk-d3 .mk-nw-fit > .nw-faq:only-child { display:grid; }
+}
+@container nw (max-width:700px) {
+  .mk-m2 .mk-nw-fit > .nw-faq > .nw-faq-wrap { justify-content:space-between; }
+  .mk-m2 .mk-nw-fit > .nw-faq > .nw-faq-wrap > details { flex:none; }
+  .mk-m3 .mk-nw-fit > .nw-faq:only-child { display:grid; grid-template-rows:auto minmax(0,1fr); }
+}
+
+/* Cuadrícula de productos: si sobra alto, se reparte entre las filas. */
+.mk-nw-fit > .nw-section:only-child:has(> .nw-products) { display:flex; flex-direction:column; }
+.mk-nw-fit > .nw-section > .nw-products { flex:1 0 auto; align-content:space-evenly; }
+
+/* Pie: los datos arriba y la línea legal abajo de todo. */
+.mk-nw-fit > .nw-footer:only-child { display:flex; flex-direction:column; justify-content:space-between; }
+
+/* Categoría con subcategorías y Texto: el contenido queda centrado en el alto. */
+.mk-box.mk-catpage { justify-content:center; }
+.mk-box.mk-text { display:flex; flex-direction:column; justify-content:center; }

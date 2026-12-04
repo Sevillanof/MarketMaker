@@ -142,7 +142,7 @@ pub(super) const DESIGNS: &[(u8, &str, &str)] = &[
 ];
 
 /// Ancho y alto mínimos, máximos y por defecto.
-pub(super) const LIMITS: SizeLimits = limits(24, 48, 12, 24, 48, 12);
+pub(super) const LIMITS: SizeLimits = limits(24, 48, 12, 16, 48, 12);
 
 /// Contenido de ejemplo, para que se vea bien sin configurar nada.
 pub(super) fn example() -> Widget {
