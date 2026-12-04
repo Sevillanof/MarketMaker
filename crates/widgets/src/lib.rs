@@ -1383,7 +1383,7 @@ pub fn ContactWidget(props: ContactProps, editing: bool) -> impl IntoView {
                     <div>
                         <h2 class="mk-contact-title mk-h text-3xl font-bold leading-tight text-balance @3xl:text-4xl">{props.title.clone()}</h2>
                         {(!props.text.trim().is_empty()).then(|| view! {
-                            <p class="mt-3 max-w-md text-pretty opacity-90">{props.text.clone()}</p>
+                            <p class="mt-3 max-w-md text-pretty">{props.text.clone()}</p>
                         })}
                     </div>
                     {(!hours.is_empty() || !address.is_empty()).then(|| view! {
@@ -1393,7 +1393,7 @@ pub fn ContactWidget(props: ContactProps, editing: bool) -> impl IntoView {
                                     <Icon name="clock" class="mt-0.5 h-5 w-5 shrink-0"/>
                                     <div>
                                         <dt class="font-semibold">"Horario de atención"</dt>
-                                        <dd class="whitespace-pre-line opacity-85">{hours.clone()}</dd>
+                                        <dd class="whitespace-pre-line">{hours.clone()}</dd>
                                     </div>
                                 </div>
                             })}
@@ -1402,7 +1402,7 @@ pub fn ContactWidget(props: ContactProps, editing: bool) -> impl IntoView {
                                     <Icon name="pin" class="mt-0.5 h-5 w-5 shrink-0"/>
                                     <div>
                                         <dt class="font-semibold">"Dónde estamos"</dt>
-                                        <dd class="opacity-85">{address.clone()}</dd>
+                                        <dd class="opacity-100">{address.clone()}</dd>
                                     </div>
                                 </div>
                             })}
@@ -1430,7 +1430,7 @@ pub fn ContactWidget(props: ContactProps, editing: bool) -> impl IntoView {
                                         </span>
                                         <span class="min-w-0 flex-1">
                                             <span class="block font-semibold">{c.label}</span>
-                                            <span class="block truncate text-sm opacity-70">{c.value}</span>
+                                            <span class="block text-sm opacity-70 [overflow-wrap:anywhere]">{c.value}</span>
                                         </span>
                                         <Icon name="arrow-right" class="h-4 w-4 shrink-0 opacity-50"/>
                                     </ChannelLink>
