@@ -482,7 +482,10 @@
    llena todo el bloque (su fondo llega hasta abajo, sin franja de otro
    color) y los widgets cortos quedan centrados en vez de pegados arriba.
    Las listas (preguntas, productos, testimonios) siguen arriba. */
-.mk-nw-fit:has(> :is(.nw-ann, .nw-hero-wrap, .nw-benefits, .nw-section, .nw-footer, .nw-navigation):only-child) { display:flex; flex-direction:column; }
+/* Grilla de una fila de 1fr: en celular el bloque tiene solo alto mínimo
+   (min-height) y una fila 1fr igual lo llena, así los altos en % de
+   adentro (portada, fotos) funcionan también ahí. */
+.mk-nw-fit:has(> :is(.nw-ann, .nw-hero-wrap, .nw-benefits, .nw-section, .nw-footer, .nw-navigation):only-child) { display:grid; grid-template-rows:1fr; grid-template-columns:minmax(0,1fr); }
 .mk-nw-fit > :is(.nw-ann, .nw-hero-wrap, .nw-benefits, .nw-section, .nw-footer, .nw-navigation):only-child { flex:1 0 auto; }
 .mk-nw-fit > .nw-ann:only-child { display:flex; flex-direction:column; justify-content:center; }
 .mk-nw-fit > .nw-navigation:only-child { display:flex; flex-direction:column; }

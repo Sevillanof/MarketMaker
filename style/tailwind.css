@@ -803,6 +803,11 @@ dialog .mk-grid,
   .mk-node:has(.mk-nw-fit) {
     height: auto;
     min-height: calc(var(--h) * 8px - var(--mk-gap, 0px));
+    /* Una fila 1fr: el widget llena ese alto mínimo (con height: 100%
+       solo, quedaba del alto de su contenido y el resto vacío). */
+    display: grid;
+    grid-template-rows: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .mk-node-under:has(.mk-nw-fit) {
     min-height: calc((var(--h) - var(--lift) + var(--up)) * 8px - var(--mk-gap, 0px));
