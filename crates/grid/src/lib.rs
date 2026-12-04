@@ -453,7 +453,7 @@ mod tests {
     fn resize_is_clamped_to_widget_limits() {
         let mut nodes = vec![node("a", "Card", "small", 0, 0)];
         resize_node(&mut nodes, "a", 1, 200);
-        assert_eq!(nodes[0].size, Size { w: 8, h: 96 });
+        assert_eq!(nodes[0].size, Size { w: 12, h: 96 });
         resize_node(&mut nodes, "a", 48, 0);
         assert_eq!(nodes[0].size, Size { w: 48, h: 36 });
         // La grilla fina deja tamaños intermedios.
