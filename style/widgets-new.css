@@ -1,6 +1,9 @@
-/* Widgets nuevos (generado por scripts/gen_widgets_css.py; no editar a mano).
-   Copia fiel de treinta-disenos-widgets.html. El diseño de escritorio va en
-   .mk-dN y el de celular en .mk-mN del envoltorio del bloque. */
+/* Estilos de los widgets nuevos y de la ficha. Se edita a mano acá: es el
+   único archivo para el aspecto de las tarjetas y los widgets (ya no hay un
+   script que lo genere). Venía de la maqueta treinta-disenos-widgets.html.
+   El diseño de escritorio va en .mk-dN y el de celular en .mk-mN del
+   envoltorio del bloque. Los tamaños de letra por tema y la ficha en ventana
+   van en style/tailwind.css, secciones "nw-" y ".mk-fd-body". */
 .mk-nw {
   container: nw / inline-size;
   --bg: var(--color-base-100);
@@ -370,7 +373,7 @@
 @container nw (max-width: 700px) { .mk-m3 .nw-product .nw-product-info { background: color-mix(in srgb, var(--panel) max(var(--panel-a, 75%), 85%), transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); } }
 }
 
-/* Ficha del producto (scripts/widgets-ficha.css) */
+/* Ficha del producto */
 .nw-pdp { display:grid; gap:28px; padding:clamp(24px,4%,48px) 5%; align-items:start; }
 .nw-pdp-gallery { min-width:0; display:grid; gap:12px; }
 .nw-pdp-main { position:relative; overflow:hidden; border-radius:var(--radius); background:var(--surface); aspect-ratio:var(--pdp-ratio,1); }

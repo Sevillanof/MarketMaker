@@ -615,12 +615,10 @@ fn LegacyInspector(products: StoredValue<Vec<Product>>, id: String, widget: Widg
 }
 
 /// Campos que solo valen con cierta opción elegida: (campo, opción, valor).
-/// Barra de anuncio: los del cupón, con el estilo Cupón; cuadrículas: los de
-/// la tarjeta Completa, con esa tarjeta.
+/// Barra de anuncio: los del cupón, con el estilo Cupón.
 fn field_condition(key: &str) -> Option<(&'static str, &'static str)> {
     match key {
         "code" | "note" | "coupon" => Some(("variant", "d")),
-        "card_transfer" | "card_installments" => Some(("card", "full")),
         // La oscuridad del velo solo existe en «Fotografía inmersiva».
         "veil" => Some(("@design", "2")),
         // La etiqueta solo existe en «Etiqueta suave».
