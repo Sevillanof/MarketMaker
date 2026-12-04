@@ -1525,7 +1525,7 @@ pub fn Editor(initial: PageView, save: SaveAction, publish: PublishAction) -> im
                 </div>
                 <div class="flex min-w-0 items-center justify-end gap-3 max-[1099px]:gap-1.5">
                 <span
-                    class="flex items-center gap-1.5 whitespace-nowrap text-sm max-[1099px]:[&_span:not([aria-hidden])]:sr-only"
+                    class="flex items-center gap-1.5 whitespace-nowrap text-sm"
                     role="status"
                     title=move || if state.unpublished() {
                         "Tus cambios se guardan solos. Tus clientes ven la última versión que publicaste."
@@ -1536,19 +1536,21 @@ pub fn Editor(initial: PageView, save: SaveAction, publish: PublishAction) -> im
                     {move || match (state.dirty(), save.pending().get(), state.unpublished()) {
                         (true, true, _) => view! {
                             <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
-                            <span>"Guardando…"</span>
+                            <span class="max-[899px]:sr-only">"Guardando…"</span>
                         }.into_any(),
                         (true, false, _) => view! {
                             <span class="h-2 w-2 rounded-full bg-base-content/40" aria-hidden="true"></span>
-                            <span>"Sin guardar"</span>
+                            <span class="max-[899px]:sr-only">"Sin guardar"</span>
                         }.into_any(),
                         (false, _, true) => view! {
                             <span class="h-2 w-2 rounded-full bg-warning" aria-hidden="true"></span>
-                            <span>"Guardado, sin publicar"</span>
+                            // Con poco lugar (menos de 1000 px), la versión corta.
+                            <span class="max-[999px]:hidden">"Guardado, sin publicar"</span>
+                            <span class="min-[1000px]:hidden max-[899px]:sr-only">"Sin publicar"</span>
                         }.into_any(),
                         (false, _, false) => view! {
                             <Icon name="check" class="h-4 w-4 text-success"/>
-                            <span>"Publicado"</span>
+                            <span class="max-[899px]:sr-only">"Publicado"</span>
                         }.into_any(),
                     }}
                 </span>

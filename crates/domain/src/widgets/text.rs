@@ -21,7 +21,10 @@ pub(super) const TEXT_FIELDS: &[Field] = &[
 ];
 
 /// Ancho y alto mínimos, máximos y por defecto.
-pub(super) const LIMITS: SizeLimits = limits(8, 48, 12, 96, 24, 24);
+pub(super) const LIMITS: SizeLimits = SizeLimits {
+    saved_min_w: 8,
+    ..limits(12, 48, 12, 96, 24, 24)
+};
 
 /// Contenido de ejemplo, para que se vea bien sin configurar nada.
 pub(super) fn example() -> Widget {

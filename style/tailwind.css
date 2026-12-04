@@ -599,6 +599,13 @@ dialog .mk-grid,
   transform-origin: top right;
   transform: scale(var(--mk-unscale, 1));
 }
+/* Bloque bajo (una barra de anuncio, un texto corto): la barra va afuera,
+   arriba del bloque, así no tapa su contenido. */
+.mk-bar.mk-bar-out {
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform-origin: bottom right;
+}
 .mk-bar-name {
   max-width: 11rem;
   overflow: hidden;
@@ -1471,6 +1478,26 @@ dialog.mk-cart::backdrop {
 
 /* Categorías: columna, tarjetas con foto y menú desplegable */
 .mk-scrollrow { scrollbar-width: thin; }
+/* Fila que se desliza (subcategorías): los bordes se desvanecen solo del lado
+   donde hay más para ver. Sin soporte de animaciones por scroll, no hay
+   degradé y queda la barra de desplazamiento. */
+@property --mk-fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --mk-fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@supports (animation-timeline: scroll()) {
+  .mk-scrollrow {
+    --mk-fade: 3rem;
+    scroll-padding-inline: var(--mk-fade);
+    mask:
+      linear-gradient(black, black) no-clip subtract,
+      linear-gradient(to right, black, transparent) 0 0 / var(--mk-fade-start) 100% no-repeat no-clip,
+      linear-gradient(to right, transparent, black) 100% 0 / var(--mk-fade-end) 100% no-repeat no-clip;
+    animation: mk-fade-start linear both, mk-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--mk-fade), calc(100% - var(--mk-fade)) 100%;
+  }
+}
+@keyframes mk-fade-start { to { --mk-fade-start: var(--mk-fade); } }
+@keyframes mk-fade-end { from { --mk-fade-end: var(--mk-fade); } }
 .mk-catcard:focus-visible { outline: 2px solid var(--mk-c); outline-offset: 2px; }
 .mk-catcard { position: relative; display: block; overflow: hidden; aspect-ratio: 4 / 3; border: 0; border-radius: var(--radius-box); padding: 0; text-align: left; color: #fff; cursor: pointer; background: var(--color-base-200); }
 .mk-catcard::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 35%, rgb(0 0 0 / 0.6)); pointer-events: none; }
@@ -3223,6 +3250,11 @@ dialog.mk-wiz::backdrop {
   --nw-s: var(--mk-scale, 1);
 }
 .mk-nw h4 { font-size: calc(clamp(1.5rem, 1.4rem + 1.2cqi, 2.375rem) * var(--nw-s) * var(--mk-r-section, 1)); }
+/* En bloques angostos (un cuarto o un tercio de la pantalla) el título de la
+   sección baja un poco para no partirse ("Preguntas frecuentes" en una línea). */
+@container nw (max-width: 460px) {
+  .mk-nw h4 { font-size: calc(clamp(1.25rem, 0.75rem + 3.4cqi, 1.5rem) * var(--nw-s) * var(--mk-r-section, 1)); }
+}
 .nw-hero h4 { font-size: calc(clamp(1.875rem, 1.7rem + 2cqi, 3.375rem) * var(--nw-s) * var(--mk-r-title, 1)); }
 .nw-pdp h3 { font-size: calc(clamp(1.5rem, 1.1rem + 1.4cqi, 2.125rem) * var(--nw-s) * var(--mk-r-title, 1)); }
 .nw-testimonial blockquote { font-size: calc(clamp(1.3125rem, 1.1rem + 1cqi, 1.875rem) * var(--nw-s) * var(--mk-r-section, 1)); }
@@ -4038,4 +4070,10 @@ body:has(dialog[open]) .mk-cart-bar { display: none; }
 .mk-fd-count.is-bump { animation: mk-bump 0.4s; }
 @keyframes mk-bump { 40% { transform: scale(1.35); } }
 @media (prefers-reduced-motion: reduce) { .mk-fd-count.is-bump { animation: none; }
+}
+/* En el editor el botón de ayuda va abajo de la columna de herramientas de
+   la izquierda, que está vacía: a la derecha tapaba el panel de ajustes. */
+.mk-help.mk-help-ed {
+  right: auto;
+  left: calc((4.5rem - 2.75rem) / 2);
 }
