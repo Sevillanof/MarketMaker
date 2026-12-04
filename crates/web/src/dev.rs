@@ -1,5 +1,6 @@
-//! Ruta de desarrollo `/dev/widgets`: cada widget en su tamaño mínimo, por
-//! defecto y máximo.
+//! Rutas de desarrollo: `/dev/widgets` (cada widget en su tamaño mínimo, por
+//! defecto y máximo), `/dev/designs`, `/dev/menus`, `/dev/bloque` (un widget
+//! aislado, ver `DevBlockPage`) y `/dev/skeleton` (un skeleton de carga solo).
 //! Solo responde en compilaciones de desarrollo (`cargo leptos watch`); en
 //! `--release` muestra "Página no encontrada".
 
@@ -396,4 +397,101 @@ pub fn DevMenusPage() -> impl IntoView {
         </div>
     }
     .into_any()
+}
+
+/// Ruta de desarrollo `/dev/bloque`: un solo widget, aislado, para medirlo y
+/// revisarlo con el puente de agentes (`window.agent`). Se elige por la dirección:
+/// `?tipo=Banner&diseno=2&tema=noche&color=secondary&ancho=360&filas=30`.
+/// `tipo` es uno de `WIDGET_TYPES` (por defecto Banner); `ancho` (px) limita el
+/// ancho del bloque, si no ocupa todo el de la pantalla; `filas` cambia el
+/// alto mínimo (filas de 8 px). Sin parámetros usa el diseño 1, el tema light
+/// y el tamaño por defecto del widget.
+#[component]
+pub fn DevBlockPage() -> impl IntoView {
+    if !cfg!(debug_assertions) {
+        return hidden_page();
+    }
+    provide_sample_store();
+    let query = leptos_router::hooks::use_query_map();
+    let get = |k: &str| query.with_untracked(|q| q.get(k)).unwrap_or_default();
+    let kind = get("tipo");
+    let kind = WIDGET_TYPES
+        .iter()
+        .map(|(t, _)| *t)
+        .find(|t| t.eq_ignore_ascii_case(&kind))
+        .unwrap_or("Banner");
+    let theme = Some(get("tema"))
+        .filter(|t| domain::THEMES.contains(&t.as_str()))
+        .unwrap_or_else(|| "light".to_string());
+    let design = get("diseno")
+        .parse::<u8>()
+        .ok()
+        .filter(|d| domain::DESIGNS.iter().any(|(n, _, _)| n == d))
+        .unwrap_or(1);
+    let width = get("ancho").parse::<u32>().ok().map(|w| w.clamp(200, 1600));
+    let rows = get("filas").parse::<u8>().ok().filter(|r| (2..=200).contains(r));
+
+    let products = sample_products();
+    let ctx = RenderCtx {
+        products: products.clone(),
+        editing: false,
+        product: Some(products[0].clone()),
+    };
+    let widget = Widget::defaults(kind).expect("tipo conocido");
+    let mut node = Node::new(format!("{kind}-{design}"), widget.clone());
+    node.size = Size {
+        w: 48,
+        h: rows.unwrap_or(widget.limits().default.h),
+    };
+    node.pos = domain::Pos { x: 0, y: 0 };
+    node.look = domain::Look {
+        design,
+        color: get("color"),
+        ..domain::Look::default()
+    };
+    let style = node_style(&node);
+    let content = render_widget(&node, &ctx);
+    let frame = width.map(|w| format!("max-width:{w}px")).unwrap_or_default();
+    view! {
+        <div data-theme=theme.clone() class="mk-store min-h-screen bg-base-200 p-4 text-base-content" data-dev-bloque=kind data-diseno=design.to_string()>
+            <div class="mk-grid" style=frame>
+                <div class="mk-node" data-bloque=kind style=style>{content}</div>
+            </div>
+        </div>
+    }
+    .into_any()
+}
+
+/// Ruta de desarrollo `/dev/skeleton`: un skeleton de carga solo, para
+/// compararlo con la pantalla real con el puente de agentes.
+/// `?pantalla=pagina|editor|checkout|reportes|equipo|comprador` o
+/// `?pantalla=panel-inicio|panel-lista|panel-pedidos|panel-cobros|panel-fotos|panel-ficha|panel-cupones|panel-datos|panel-cuenta`.
+#[component]
+pub fn DevSkeletonPage() -> impl IntoView {
+    if !cfg!(debug_assertions) {
+        return hidden_page();
+    }
+    use ui::PanelSkeletonKind as K;
+    let screen = leptos_router::hooks::use_query_map()
+        .with_untracked(|q| q.get("pantalla"))
+        .unwrap_or_default();
+    let panel = |kind| view! { <ui::PanelSkeleton kind=kind/> }.into_any();
+    let body = match screen.as_str() {
+        "editor" => view! { <ui::EditorSkeleton/> }.into_any(),
+        "checkout" => view! { <ui::CheckoutSkeleton/> }.into_any(),
+        "reportes" => view! { <ui::ReportsSkeleton/> }.into_any(),
+        "equipo" => view! { <ui::TeamSkeleton/> }.into_any(),
+        "comprador" => view! { <ui::BuyerDrawerSkeleton/> }.into_any(),
+        "panel-inicio" => panel(K::Home),
+        "panel-lista" => panel(K::List),
+        "panel-pedidos" => panel(K::Board),
+        "panel-cobros" => panel(K::Form),
+        "panel-fotos" => panel(K::Photos),
+        "panel-ficha" => panel(K::Product),
+        "panel-cupones" => panel(K::Coupons),
+        "panel-datos" => panel(K::StoreInfo),
+        "panel-cuenta" => panel(K::Account),
+        _ => view! { <ui::PageSkeleton/> }.into_any(),
+    };
+    view! { <div data-theme="light" class="min-h-screen bg-base-100 text-base-content" data-dev-skeleton=screen>{body}</div> }.into_any()
 }
