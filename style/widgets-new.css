@@ -574,3 +574,9 @@
 /* Categoría con subcategorías y Texto: el contenido queda centrado en el alto. */
 .mk-box.mk-catpage { justify-content:center; }
 .mk-box.mk-text { display:flex; flex-direction:column; justify-content:center; }
+
+/* Portada «Arco»: con la foto estirada al alto del bloque, el 50 % de radio
+   la volvía una cúpula aplastada en bloques bajos. Un radio enorme queda
+   siempre como semicírculo del ancho de la foto (el arco de la maqueta). */
+.mk-d3 .mk-nw-fit > .nw-hero-wrap > .nw-hero > .nw-hero-photo,
+.mk-m3 .mk-nw-fit > .nw-hero-wrap > .nw-hero > .nw-hero-photo { border-radius:9999px 9999px var(--radius) var(--radius); }
