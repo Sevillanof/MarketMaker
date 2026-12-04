@@ -36,14 +36,21 @@ const BRIDGE = fs.readFileSync('public/js/agent-bridge.js', 'utf8');
       await p.evaluate(() => agent.act({ steps: [{ ref: 'Nombre de la tienda', value: 'Tienda Prueba' }, { ref: 'Dirección web', value: 'prueba' }, { ref: 'Crear mi tienda', action: 'click' }] })).then((r) => log('act-tienda', r));
       await p.waitForTimeout(6000);
       await snap('4-despues-de-tienda');
-      await p.goto(BASE + '/editor', { waitUntil: 'networkidle' });
-      await p.waitForTimeout(6000);
+      const act = (steps, m) => p.evaluate(([st, mm]) => agent.act({ steps: st, measure: mm }), [steps, m]);
+      await act([{ ref: 'Saltar', action: 'click' }]).then((r) => log('act-saltar', r));
+      await p.waitForTimeout(800);
+      await act([{ ref: 'DiseñoAbre el editor', action: 'click' }]).then((r) => log('act-editar', r));
+      await p.waitForTimeout(12000);
       await snap('5-editor');
       const names = await p.evaluate(() => agent.snapshot().map((c) => c.name));
-      const est = names.find((n) => /estilo/i.test(n));
-      log('boton-estilo', est || 'NO HAY');
+      for (const re of [/estilo/i, /tienda/i, /tema/i]) {
+        const n = names.find((x) => re.test(x));
+        log('candidato ' + re, n || 'NO HAY');
+      }
+      const est = names.find((n) => /estilo/i.test(n)) || names.find((n) => /mi tienda/i.test(n));
       if (est) {
-        await p.evaluate((n) => agent.act({ steps: [{ ref: n, action: 'click' }] }), est);
+        await act([{ ref: est, action: 'click' }]).then((r) => log('act-estilo', r));
+        await p.waitForTimeout(1500);
         await snap('6-estilo');
       }
     }
