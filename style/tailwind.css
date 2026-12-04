@@ -1491,7 +1491,12 @@ dialog.mk-cart::backdrop {
       linear-gradient(black, black) no-clip subtract,
       linear-gradient(to right, black, transparent) 0 0 / var(--mk-fade-start) 100% no-repeat no-clip,
       linear-gradient(to right, transparent, black) 100% 0 / var(--mk-fade-end) 100% no-repeat no-clip;
-    animation: mk-fade-start linear both, mk-fade-end linear both;
+    /* Por partes y con duración `auto`: el atajo `animation` se compila con
+       0s y la animación quedaba siempre al final (degradé fijo). */
+    animation-name: mk-fade-start, mk-fade-end;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
     animation-timeline: scroll(self inline);
     animation-range: 0 var(--mk-fade), calc(100% - var(--mk-fade)) 100%;
   }
