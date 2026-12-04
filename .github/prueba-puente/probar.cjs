@@ -36,9 +36,13 @@ const BRIDGE = fs.readFileSync('public/js/agent-bridge.js', 'utf8');
       await p.evaluate(() => agent.act({ steps: [{ ref: 'Nombre de la tienda', value: 'Tienda Prueba' }, { ref: 'Dirección web', value: 'prueba' }, { ref: 'Crear mi tienda', action: 'click' }] })).then((r) => log('act-tienda', r));
       await p.waitForTimeout(6000);
       await snap('4-despues-de-tienda');
-      const act = (steps, m) => p.evaluate(([st, mm]) => agent.act({ steps: st, measure: mm }), [steps, m]);
+      const act = async (steps, m) => {
+        try { return await p.evaluate(([st, mm]) => agent.act({ steps: st, measure: mm }), [steps, m]); }
+        catch (e) { await p.waitForLoadState('networkidle').catch(() => {}); return { navegó: true, msg: e.message.slice(0, 80) }; }
+      };
       await act([{ ref: 'Saltar', action: 'click' }]).then((r) => log('act-saltar', r));
-      await p.waitForTimeout(800);
+      await p.waitForTimeout(3000);
+      log('url-tras-saltar', p.url());
       await act([{ ref: 'DiseñoAbre el editor', action: 'click' }]).then((r) => log('act-editar', r));
       await p.waitForTimeout(12000);
       await snap('5-editor');
