@@ -123,7 +123,7 @@ pub fn SignInPage() -> impl IntoView {
             </header>
             <main class="flex flex-1 flex-col items-center px-4 pt-2 pb-12 sm:justify-center sm:pt-6">
                 <div data-theme="light" class="w-full max-w-[420px] rounded-[20px] bg-base-100 px-6 pt-7 pb-6 text-base-content shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)] sm:px-9 sm:pt-9 sm:pb-7">
-                    <Suspense fallback=|| view! { <ui::Skeleton class="h-80 w-full"/> }>
+                    <Suspense fallback=|| view! { <SignInSkeleton/> }>
                         {move || {
                             let link = link.clone();
                             Suspend::new(async move {
@@ -333,7 +333,7 @@ fn SignInForm(next: String, create: bool, link: Option<Link>) -> impl IntoView {
 
     // Contraseña no aceptada: el mensaje es el mismo exista o no la cuenta,
     // para que Entrar no sirva para averiguar qué emails están en la lista.
-    let wrong_password = "El email o la contraseña no son correctos. Probá de nuevo o elegí otra con \"¿La olvidaste?\".";
+    let wrong_password = "El email o la contraseña no son correctos. Probá de nuevo o restablecela con \"¿La olvidaste?\".";
     Effect::new(move |_| {
         let Some(result) = login.value().get() else {
             return;
@@ -943,6 +943,7 @@ fn PasswordDialog(
 ) -> impl IntoView {
     let current = RwSignal::new(String::new());
     let new = RwSignal::new(String::new());
+    let empty = RwSignal::new(0u8);
     let problem = RwSignal::new(None::<String>);
     let change = Action::new(|(c, n): &(String, String)| change_password(c.clone(), n.clone()));
     Effect::new(move |prev: Option<()>| {
@@ -975,20 +976,33 @@ fn PasswordDialog(
     });
     view! {
         <dialog node_ref=dialog class="modal" aria-labelledby="clave-titulo"
-            on:close=move |_| { current.set(String::new()); new.set(String::new()); problem.set(None); }>
+            on:close=move |_| { current.set(String::new()); new.set(String::new()); problem.set(None); empty.set(0); }>
             <div class="modal-box max-w-md">
-                <form class="flex flex-col gap-4" on:submit=move |ev: leptos::ev::SubmitEvent| {
+                <form class="flex flex-col gap-4" novalidate on:submit=move |ev: leptos::ev::SubmitEvent| {
                     ev.prevent_default();
                     problem.set(None);
+                    empty.set(0);
+                    if has_password.get_untracked() && current.get_untracked().is_empty() {
+                        empty.set(1);
+                        return;
+                    }
+                    if new.get_untracked().is_empty() {
+                        empty.set(2);
+                        return;
+                    }
                     change.dispatch((current.get_untracked(), new.get_untracked()));
                 }>
                     <h2 id="clave-titulo" class="text-xl font-extrabold">
                         {move || if has_password.get() { "Cambiar contraseña" } else { "Elegir contraseña" }}
                     </h2>
                     {move || has_password.get().then(|| view! {
-                        <PasswordField value=current label="Contraseña actual" autocomplete="current-password"/>
+                        <PasswordField value=current label="Contraseña actual" autocomplete="current-password"
+                            bad=Signal::derive(move || empty.get() == 1)
+                            note=Some(view! { {move || (empty.get() == 1).then(|| view! { <FieldNote ok=false text="Escribí tu contraseña actual."/> })} }.into_any())/>
                     })}
-                    <PasswordField value=new label="Contraseña nueva" autocomplete="new-password" meter=true/>
+                    <PasswordField value=new label="Contraseña nueva" autocomplete="new-password" meter=true
+                        bad=Signal::derive(move || empty.get() == 2)
+                        note=Some(view! { {move || (empty.get() == 2).then(|| view! { <FieldNote ok=false text="Escribí la contraseña nueva."/> })} }.into_any())/>
                     {move || problem.get().map(|p| view! { <FieldNote ok=false text=p/> })}
                     <p class="text-sm text-base-content/60">"Al cambiarla, cerramos tu sesión en todos tus otros dispositivos."</p>
                     <div class="flex justify-end gap-2">
@@ -1028,4 +1042,21 @@ pub fn OwnerBar(me: Option<Me>) -> impl IntoView {
             </div>
         </Show>
     })
+}
+
+/// Mientras se sabe si ya entraste: la forma de la tarjeta de Entrar
+/// (título, subtítulo, email, contraseña, botón y el pie).
+#[component]
+fn SignInSkeleton() -> impl IntoView {
+    view! {
+        <div class="flex flex-col gap-6" aria-hidden="true">
+            <div class="flex flex-col gap-2.5"><ui::Skeleton class="h-8 w-3/4"/><ui::Skeleton class="h-4 w-full"/></div>
+            <div class="flex flex-col gap-4">
+                <div class="flex flex-col gap-1.5"><ui::Skeleton class="h-4 w-12"/><ui::Skeleton class="h-12 w-full"/></div>
+                <div class="flex flex-col gap-1.5"><ui::Skeleton class="h-4 w-24"/><ui::Skeleton class="h-12 w-full"/></div>
+            </div>
+            <ui::Skeleton class="h-12 w-full"/>
+            <ui::Skeleton class="mx-auto h-4 w-48"/>
+        </div>
+    }
 }

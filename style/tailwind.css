@@ -2199,7 +2199,7 @@ dialog.mk-cart::backdrop {
   }
   .mk-qfoot-row { grid-template-columns: auto 1fr auto; }
   .mk-qfoot > .btn-primary { min-height: 3rem; }
-  body:has(.mk-qpanel:not(.max-sm\:hidden)) .mk-help { display: none; }
+  body:has(.mk-qpanel:not(.max-\[1359px\]\:hidden)) .mk-help { display: none; }
 }
 
 /* Panel en el teléfono (menos de 640 px). En pantallas más grandes nada de esto

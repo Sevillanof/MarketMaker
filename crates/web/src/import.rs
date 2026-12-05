@@ -593,16 +593,18 @@ pub fn ImportDialog(
                             None => view! { <span class="px-1 text-base-content/50" aria-hidden="true">"…"</span> }.into_any(),
                         }).collect_view()}
                         <button type="button" class="mk-imp-pg" aria-label="Página siguiente"
-                            disabled=move || current.get() + 1 >= pages.get()
+                            disabled={move || current.get() + 1 >= pages.get()}
                             on:click=move |_| page.set((current.get_untracked() + 1).min(pages.get_untracked() - 1))>"›"</button>
                     </nav>
                     <div class="flex items-center justify-end gap-2">
-                        <form method="dialog"><button class="btn">"Seguir después"</button></form>
+                        <form method="dialog"><button class="btn whitespace-nowrap">"Seguir después"</button></form>
                         <button type="button" class="btn btn-primary"
                             disabled=move || n_ready.get() == 0 || run.pending().get() || rows.with(Vec::is_empty)
                             on:click=do_import>
                             {move || if run.pending().get() {
                                 "Importando…".to_string()
+                            } else if n_ready.get() == 0 {
+                                "Importar productos".to_string()
                             } else if n_ready.get() == 1 {
                                 "Importar 1 producto".to_string()
                             } else {
