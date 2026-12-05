@@ -194,6 +194,7 @@ pub fn ImportDialog(
     let message = RwSignal::new(None::<String>);
     let reading = RwSignal::new(false);
     let target = RwSignal::new(None::<u32>);
+    let picking = RwSignal::new(false);
     let menu = RwSignal::new((0u32, 0.0f64, 0.0f64));
 
     // Abrir: busca si quedó algo sin terminar y muestra la ventana.
@@ -629,7 +630,7 @@ pub fn ImportDialog(
         </dialog>
         // Fotos de la fila elegida.
         <dialog node_ref=picker class="modal" aria-labelledby="importar-fotos-titulo"
-            on:close=move |_| target.set(None)>
+            on:close=move |_| { target.set(None); picking.set(false); }>
             <div class="modal-box max-w-xl">
                 <h2 id="importar-fotos-titulo" class="text-base font-semibold">
                     {move || target.get().map(|id| {
@@ -637,14 +638,25 @@ pub fn ImportDialog(
                         if n.trim().is_empty() { "Fotos del producto".to_string() } else { format!("Fotos de «{n}»") }
                     })}
                 </h2>
-                <div class="mt-3 flex flex-wrap items-center gap-2">
-                    <label for="importar-subir" class="btn btn-primary btn-sm"
-                        class:btn-disabled=move || library.progress.get().is_some()>"Subir desde mi computadora"</label>
-                    <input id="importar-subir" type="file" class="sr-only" multiple
-                        accept="image/jpeg,image/png,image/webp,image/gif"
-                        on:change=move |ev| library.upload_each(editor::take_files(&ev), Callback::new(move |item: domain::MediaItem| add_photo(item.url)))/>
-                    <span class="text-sm text-base-content/70" role="status">{move || library.progress.get()}</span>
-                </div>
+                <ul class="mt-3 flex flex-wrap gap-2" aria-label="Agregar fotos">
+                    <li>
+                        <button type="button" class="flex h-24 w-32 flex-col items-center justify-center gap-1 rounded-box border-2 border-dashed border-base-300 text-sm text-base-content/70 hover:border-primary"
+                            aria-expanded=move || picking.get().to_string()
+                            on:click=move |_| { library.ensure_loaded(); picking.update(|v| *v = !*v); }>
+                            <span class="text-xl" aria-hidden="true">"+"</span>"Elegir de Mis fotos"
+                        </button>
+                    </li>
+                    <li>
+                        <label for="importar-subir" class="flex h-24 w-32 cursor-pointer flex-col items-center justify-center gap-1 rounded-box border-2 border-dashed border-base-300 text-sm text-base-content/70 hover:border-primary"
+                            class:pointer-events-none=move || library.progress.get().is_some()>
+                            <span class="text-xl" aria-hidden="true">"⇪"</span>"Subir fotos"
+                        </label>
+                        <input id="importar-subir" type="file" class="sr-only" multiple
+                            accept="image/jpeg,image/png,image/webp,image/gif"
+                            on:change=move |ev| library.upload_each(editor::take_files(&ev), Callback::new(move |item: domain::MediaItem| add_photo(item.url)))/>
+                    </li>
+                </ul>
+                <span class="mt-1 block text-sm text-base-content/70" role="status">{move || library.progress.get()}</span>
                 {move || {
                     let e = library.upload_errors.get();
                     (!e.is_empty()).then(|| view! {
@@ -675,15 +687,24 @@ pub fn ImportDialog(
                         </ul>
                     })
                 }}
-                <p class="mt-4 text-sm font-medium">"Elegir de Mis fotos"</p>
+                {move || picking.get().then(|| view! {
+                    <div class="mt-3 rounded-box border border-base-300 p-3">
+                        <div class="mb-2 flex items-center gap-2">
+                            <span class="grow text-sm font-medium">"Tocá una foto para sumarla"</span>
+                            <button type="button" class="btn btn-ghost btn-xs" on:click=move |_| picking.set(false)>"Listo"</button>
+                        </div>
+                        <div class="mb-3 flex flex-wrap items-center gap-2">
+                            <span class="text-xs text-base-content/70">"¿Está en otro sitio?"</span>
+                            <editor::LinkImport photos=library done=Callback::new(|_| ()) each=Callback::new(move |item: domain::MediaItem| add_photo(item.url)) uid="importar" small=true/>
+                        </div>
                 {move || library.load_error.get().map(|e| view! { <p role="alert" class="text-sm text-error">{e}</p> })}
                 {move || match library.items.get() {
-                    None => view! { <ui::Skeleton class="mt-2 h-24 w-full"/> }.into_any(),
+                    None => view! { <ui::Skeleton class="h-24 w-full"/> }.into_any(),
                     Some(items) if items.is_empty() => view! {
-                        <p class="mt-2 text-sm text-base-content/70">"Todavía no tenés fotos. Subí las primeras."</p>
+                        <p class="text-sm text-base-content/70">"Todavía no tenés fotos. Usá \"Subir fotos\"."</p>
                     }.into_any(),
                     Some(items) => view! {
-                        <div class="mt-2 grid max-h-64 grid-cols-5 gap-2 overflow-y-auto sm:grid-cols-6">
+                        <div class="grid max-h-72 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-6">
                             {items.into_iter().map(|item| {
                                 let url = item.url.clone();
                                 let url2 = item.url.clone();
@@ -709,6 +730,8 @@ pub fn ImportDialog(
                         </div>
                     }.into_any(),
                 }}
+                    </div>
+                })}
                 <div class="modal-action">
                     <form method="dialog"><button class="btn btn-primary" autofocus>"Listo"</button></form>
                 </div>

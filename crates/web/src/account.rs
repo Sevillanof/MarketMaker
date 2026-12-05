@@ -3,7 +3,7 @@
 //! tienda.
 
 use crate::auth::{
-    change_password, load_account, request_password_link, save_avatar, save_name,
+    change_password, check_password_link, load_account, request_password_link, save_avatar, save_name,
     set_password_with_code, sign_in, sign_out,
 };
 use domain::{CodeRequest, Me, PasswordChange, PasswordSignIn, SetPassword};
@@ -47,6 +47,8 @@ enum Step {
     /// Llegó desde el enlace del email: elige la contraseña (y el nombre, si
     /// la cuenta es nueva).
     NewPassword { new_account: bool },
+    /// El enlace del email ya no sirve (venció o ya se usó): se ofrece pedir otro.
+    LinkExpired { new_account: bool },
 }
 
 /// El enlace del email trae `recuperar` (el email) y `codigo`.
@@ -278,6 +280,21 @@ fn SignInForm(next: String, create: bool, link: Option<Link>) -> impl IntoView {
             set_password_with_code(e.clone(), c.clone(), nm.clone(), p.clone(), n.clone())
         },
     );
+    // Al abrir el enlace del email se revisa enseguida si todavía sirve, para no
+    // pedir la contraseña y recién después avisar que venció.
+    let check = Action::new(|(e, c): &(String, String)| check_password_link(e.clone(), c.clone()));
+    if let Step::NewPassword { new_account } = first {
+        Effect::new(move |done: Option<()>| {
+            if done.is_none() {
+                check.dispatch((email.get_untracked(), code.get_value()));
+            }
+        });
+        Effect::new(move |_| {
+            if let Some(Ok(false)) = check.value().get() {
+                step.set(Step::LinkExpired { new_account });
+            }
+        });
+    }
     let busy = move || login.pending().get() || ask.pending().get() || finish.pending().get();
     let fail = move |spot: Spot, text: &str| problem.set(Some((spot, text.to_string())));
     // Al escribir de nuevo, el aviso de error anterior se va.
@@ -387,10 +404,14 @@ fn SignInForm(next: String, create: bool, link: Option<Link>) -> impl IntoView {
                     step.get_untracked(),
                     Step::NewPassword { new_account: true }
                 );
-                fail(
-                    Spot::Form,
-                    if new_account { expired_invite } else { expired },
-                )
+                if matches!(result, Ok(SetPassword::Expired)) {
+                    step.set(Step::LinkExpired { new_account });
+                } else {
+                    fail(
+                        Spot::Form,
+                        if new_account { expired_invite } else { expired },
+                    )
+                }
             }
             Ok(SetPassword::Weak { reason }) => problem.set(Some((Spot::Password, reason))),
             Ok(SetPassword::NotAllowed) => fail(Spot::Form, NOT_ALLOWED),
@@ -510,6 +531,11 @@ fn SignInForm(next: String, create: bool, link: Option<Link>) -> impl IntoView {
                     {email_field(true)}
                     {note_at(Spot::Form)}
                     {submit_btn("Mandarme el enlace", "Mandando…")}
+                    <p class="text-center text-sm text-base-content/60">
+                        "¿No tenés invitación? Escribinos a "
+                        <a class="font-semibold text-primary hover:underline" href="mailto:hola@mkr.com.ar">"hola@mkr.com.ar"</a>
+                        " y te la mandamos."
+                    </p>
                 </div>
             </form>
         }.into_any(),
@@ -561,6 +587,20 @@ fn SignInForm(next: String, create: bool, link: Option<Link>) -> impl IntoView {
                 </div>
                 <button type="button" class=format!("{link} mt-5")
                     on:click=move |_| { info.set(None); password.set(String::new()); goto(Step::SignIn) }>"← Volver a Entrar"</button>
+            </div>
+        }.into_any(),
+        Step::LinkExpired { new_account } => view! {
+            <div class="flex flex-col gap-4 text-center">
+                <span class="mx-auto grid size-12 place-items-center rounded-full bg-primary/10 text-xl" aria-hidden="true">"⏱"</span>
+                <h1 class="text-[28px] leading-tight font-extrabold tracking-tight">"Este enlace ya no sirve"</h1>
+                <p class="text-[15px] text-base-content/70">"Venció o ya se usó. Pedí uno nuevo y te lo mandamos al email."</p>
+                {note_at(Spot::Form)}
+                <button type="button" class="btn btn-primary h-12 text-[15px]" disabled=busy
+                    on:click=move |_| send_link(new_account)>
+                    {move || if busy() { "Enviando…" } else { "Pedir un enlace nuevo" }}
+                </button>
+                <button type="button" class=format!("{link} self-center")
+                    on:click=move |_| goto(Step::SignIn)>"Volver a Entrar"</button>
             </div>
         }.into_any(),
         Step::NewPassword { new_account } => view! {
@@ -778,7 +818,13 @@ fn DeleteAccountDialog(dialog: NodeRef<leptos::html::Dialog>, email: String) -> 
         <dialog node_ref=dialog class="modal" aria-labelledby="borrar-cuenta">
             <div class="modal-box max-w-md">
                 <h2 id="borrar-cuenta" class="text-lg font-bold">"¿Borrar tu cuenta?"</h2>
-                <p class="mt-1 text-sm text-base-content/70">"No se puede deshacer. Escribí "<b>{email}</b>" para confirmar."</p>
+                <p class="mt-1 text-sm text-base-content/70"><b class="text-base-content">"Se borra para siempre y no se puede deshacer."</b>" Se van a borrar:"</p>
+                <ul class="mt-2 ml-5 list-disc text-sm text-base-content/70">
+                    <li>"Tu cuenta y tu foto de perfil."</li>
+                    <li>"Tus fotos de «Mis fotos»."</li>
+                    <li>"Las tiendas que son solo tuyas, con sus productos y pedidos."</li>
+                </ul>
+                <p class="mt-3 text-sm text-base-content/70">"Para confirmar, escribí "<b class="text-base-content">{email}</b>"."</p>
                 <form class="mt-4 flex flex-col gap-3"
                     on:submit=move |ev| { ev.prevent_default(); problem.set(None); delete.dispatch(typed.get_untracked()); }>
                     <input class="input w-full" type="email" aria-label="Tu email" autocomplete="off"
