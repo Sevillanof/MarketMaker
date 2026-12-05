@@ -676,7 +676,7 @@ pub(super) fn QuickPanel(ctx: ListCtx, product: Product) -> impl IntoView {
                             maxlength=domain::PRODUCT_NAME_MAX
                             prop:value=move || form.name.get()
                             on:input=move |ev| form.name.set(event_target_value(&ev))/>
-                        {price_error("name")}
+                        <div class="-mt-2 min-h-4">{price_error("name")}</div>
                         <TagsField form store_tags/>
                         <div class="grid grid-cols-2 gap-3">
                             <label class="flex flex-col gap-1 text-xs text-base-content/70">"Precio"
@@ -713,13 +713,13 @@ pub(super) fn QuickPanel(ctx: ListCtx, product: Product) -> impl IntoView {
                 // Compu: Ficha completa, Borrar al centro, Descartar y Guardar.
                 // Teléfono: barra fija abajo, sin Borrar (está en ⋯).
                 <div class="mk-qfoot">
-                    <span class="pr-20 text-right text-xs text-base-content/60 max-sm:hidden" class:invisible=move || !ctx.panel_dirty.get()>"Cambios sin guardar"</span>
                     <div class="mk-qfoot-row">
                         <span class="flex gap-1"><button type="button" class="btn max-sm:btn-ghost max-sm:px-1" on:click=ficha>"Ficha completa ›"</button>
                             <button type="button" class="btn btn-ghost max-sm:hidden" disabled=move || duplicate.pending().get() on:click=on_duplicate>"Duplicar"</button></span>
                         <span class="max-sm:hidden"><button type="button" class="btn btn-ghost btn-sm text-error" on:click=ask_delete>"Borrar"</button></span>
                         <span class="text-xs text-base-content/60 sm:hidden" class:invisible=move || !ctx.panel_dirty.get()>"Cambios sin guardar"</span>
-                        <span class="flex justify-end gap-2">
+                        <span class="flex items-center justify-end gap-2">
+                            <span class="mr-1 text-xs whitespace-nowrap text-base-content/60 max-sm:hidden" class:invisible=move || !ctx.panel_dirty.get()>"Cambios sin guardar"</span>
                             <button type="button" class="btn max-sm:btn-ghost" disabled=move || !ctx.panel_dirty.get() on:click=discard>"Descartar"</button>
                             <button type="button" class="btn btn-primary max-sm:hidden" disabled=move || save.pending().get() on:click=on_save>"Guardar"</button>
                         </span>
