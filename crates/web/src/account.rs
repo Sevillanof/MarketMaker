@@ -998,11 +998,11 @@ fn PasswordDialog(
                     {move || has_password.get().then(|| view! {
                         <PasswordField value=current label="Contraseña actual" autocomplete="current-password"
                             bad=Signal::derive(move || empty.get() == 1)
-                            note=Some(view! { {move || (empty.get() == 1).then(|| view! { <FieldNote ok=false text="Escribí tu contraseña actual."/> })} }.into_any())/>
+                            note=view! { {move || (empty.get() == 1).then(|| view! { <FieldNote ok=false text="Escribí tu contraseña actual."/> })} }.into_any()/>
                     })}
                     <PasswordField value=new label="Contraseña nueva" autocomplete="new-password" meter=true
                         bad=Signal::derive(move || empty.get() == 2)
-                        note=Some(view! { {move || (empty.get() == 2).then(|| view! { <FieldNote ok=false text="Escribí la contraseña nueva."/> })} }.into_any())/>
+                        note=view! { {move || (empty.get() == 2).then(|| view! { <FieldNote ok=false text="Escribí la contraseña nueva."/> })} }.into_any()/>
                     {move || problem.get().map(|p| view! { <FieldNote ok=false text=p/> })}
                     <p class="text-sm text-base-content/60">"Al cambiarla, cerramos tu sesión en todos tus otros dispositivos."</p>
                     <div class="flex justify-end gap-2">
