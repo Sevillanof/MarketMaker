@@ -24,7 +24,10 @@ pub fn OrderPage() -> impl IntoView {
             {move || Suspend::new(async move {
                 match (page.await, receipt.await) {
                     (Ok(view), Ok(Some(r))) => view! { <Receipt view r/> }.into_any(),
-                    (Ok(view), _) => view! {
+                    (Ok(view), _) => {
+                        // Que buscadores y enlaces vean un 404 de verdad.
+                        crate::not_found_status();
+                        view! {
                         <StoreFrame view>
                             <div class="card bg-base-100 shadow-sm"><div class="card-body items-center gap-3 py-16 text-center">
                                 <h1 class="mk-h text-2xl font-bold">"No encontramos este pedido"</h1>
@@ -32,7 +35,8 @@ pub fn OrderPage() -> impl IntoView {
                                 <a class="btn btn-primary" href="/">"Ir a la tienda"</a>
                             </div></div>
                         </StoreFrame>
-                    }.into_any(),
+                    }.into_any()
+                    },
                     _ => view! { <crate::platform::StoreNotFound/> }.into_any(),
                 }
             })}

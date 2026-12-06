@@ -4098,7 +4098,8 @@ body:has(dialog[open]) .mk-cart-bar { display: none; }
    es invisible y rodea al control. */
 @media (max-width: 700px) {
   .mk-cd-x, .mk-co-link, .mk-co-coupon summary, .mk-co-steps button,
-  .nw-foot-link, .mk-fav { position: relative; }
+  .nw-foot-link { position: relative; }
+  /* El corazón ya va posicionado (absolute sobre la foto): no se le pisa. */
   .mk-cd-x::after, .mk-co-link::after, .mk-co-coupon summary::after,
   .mk-co-steps button::after, .nw-foot-link::after, .mk-fav::after {
     content: ""; position: absolute; inset: 50% auto auto 50%;

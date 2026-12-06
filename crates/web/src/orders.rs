@@ -397,7 +397,7 @@ fn BoardTools(ctx: BoardCtx) -> impl IntoView {
         <div class="flex items-center gap-2">
             <label class="input grow sm:max-w-md max-sm:h-12">
                 <span class="text-base-content/50" aria-hidden="true">"⌕"</span>
-                <input type="search" placeholder="Buscar por número, nombre o email" aria-label="Buscar pedido"
+                <input type="search" placeholder="Número, nombre o email" aria-label="Buscar pedido"
                     prop:value=move || ctx.query.get()
                     on:input=move |ev| ctx.query.set(event_target_value(&ev))/>
             </label>
@@ -640,8 +640,9 @@ fn OrderCard(ctx: BoardCtx, order: Order) -> impl IntoView {
     let thumbs = order
         .items
         .iter()
-        .take(4)
         .map(|i| i.image_url.clone())
+        .filter(|u| !u.is_empty())
+        .take(4)
         .collect::<Vec<_>>();
     let units: u32 = order.items.iter().map(|i| i.qty).sum();
     view! {
