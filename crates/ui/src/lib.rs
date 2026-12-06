@@ -384,8 +384,12 @@ pub enum PanelSkeletonKind {
     List,
     /// Pedidos: cuatro columnas con tarjetas.
     Board,
-    /// Cobros y Entregas: formulario en una tarjeta.
-    Form,
+    /// Cobros: una tarjeta con tres filas (Mercado Pago con su selector,
+    /// Transferencia y Acordar, cada una con interruptor) y la nota de abajo.
+    Payments,
+    /// Entregas: tarjeta con tres cajas (Retiro, Envío a domicilio y Pedido
+    /// mínimo) y la tarjeta de Andreani con sus tres pasos.
+    Delivery,
     /// Mis fotos: grilla de fotos.
     Photos,
     /// La ficha completa de un producto, en su ventana: cabecera, campos con
@@ -535,21 +539,50 @@ pub fn PanelSkeleton(kind: PanelSkeletonKind) -> impl IntoView {
             </div>
         }
         .into_any(),
-        PanelSkeletonKind::Form => view! {
-            <div class="flex flex-col gap-2"><Skeleton class="h-8 w-52"/>{sk_line("w-96 max-w-full")}</div>
-            {sk_card("gap-4", Box::new(|| view! {
+        PanelSkeletonKind::Payments => view! {
+            <div class="flex flex-col gap-2"><Skeleton class="h-8 w-40"/>{sk_line("w-80 max-w-full")}</div>
+            {sk_card("gap-5", Box::new(|| view! {
+                // Mercado Pago: ícono, título, estado y el selector de cuotas.
+                <div class="flex items-start gap-4">
+                    <Skeleton class="size-10 shrink-0 rounded-full"/>
+                    <div class="flex grow flex-col gap-2">{sk_line("w-1/3")}{sk_line("w-1/2")}<Skeleton class="mt-2 h-3.5 w-48"/><Skeleton class="h-10 w-full max-w-xs"/></div>
+                    <Skeleton class="h-6 w-20 shrink-0 rounded-full"/>
+                </div>
+                // Transferencia y Acordar: ícono, dos líneas e interruptor.
                 {(0..2).map(|_| view! {
-                    <div class="flex items-center gap-3">
-                        <Skeleton class="size-11"/>
-                        <div class="flex grow flex-col gap-2">{sk_line("w-1/2")}<Skeleton class="h-2.5 w-full"/></div>
-                        <Skeleton class="h-6 w-12 rounded-full"/>
+                    <div class="flex items-center gap-4 border-t border-base-200 pt-5">
+                        <Skeleton class="size-10 shrink-0"/>
+                        <div class="flex grow flex-col gap-2">{sk_line("w-1/4")}{sk_line("w-1/2")}</div>
+                        <Skeleton class="h-6 w-12 shrink-0 rounded-full"/>
                     </div>
                 }).collect_view()}
-                {sk_line("w-1/4")}<Skeleton class="h-10 w-full"/>
-                {sk_line("w-1/4")}<Skeleton class="h-10 w-full"/>
-                // Pedido mínimo (Entregas): un campo corto.
+            }.into_any()))}
+            <Skeleton class="h-14 w-full"/>
+        }
+        .into_any(),
+        PanelSkeletonKind::Delivery => view! {
+            <div class="flex flex-col gap-2"><Skeleton class="h-8 w-40"/>{sk_line("w-96 max-w-full")}</div>
+            {sk_card("gap-4", Box::new(|| view! {
+                // Retiro en el local: interruptor, dirección y horarios.
+                <div class="flex flex-col gap-3 rounded-box border border-base-300 p-4">
+                    <div class="flex items-center gap-3"><Skeleton class="h-6 w-12 rounded-full"/><div class="flex grow flex-col gap-2">{sk_line("w-1/4")}{sk_line("w-1/2")}</div></div>
+                    <div class="grid gap-3 sm:grid-cols-2"><Skeleton class="h-10 w-full"/><Skeleton class="h-10 w-full"/></div>
+                </div>
+                // Envío a domicilio: costo, gratis desde y el aviso.
+                <div class="flex flex-col gap-3 rounded-box border border-base-300 p-4">
+                    <div class="flex items-center gap-3"><Skeleton class="h-6 w-12 rounded-full"/><div class="flex grow flex-col gap-2">{sk_line("w-1/4")}{sk_line("w-1/2")}</div></div>
+                    <div class="grid gap-3 sm:grid-cols-2"><Skeleton class="h-10 w-full"/><Skeleton class="h-10 w-full"/></div>
+                    <Skeleton class="h-10 w-full"/>
+                </div>
+                // Pedido mínimo: un campo corto.
                 {sk_line("w-1/5")}<Skeleton class="h-10 w-full max-w-xs"/>
-                <Skeleton class="h-10 w-32"/>
+            }.into_any()))}
+            // Envíos con Andreani: título, bajada y tres pasos numerados.
+            {sk_card("gap-4", Box::new(|| view! {
+                <Skeleton class="h-6 w-48"/>{sk_line("w-2/3")}
+                {(0..3).map(|_| view! {
+                    <div class="flex items-start gap-3"><Skeleton class="size-7 shrink-0 rounded-full"/><div class="flex grow flex-col gap-2">{sk_line("w-1/3")}{sk_line("w-2/3")}</div></div>
+                }).collect_view()}
             }.into_any()))}
         }
         .into_any(),
