@@ -2503,16 +2503,12 @@ dialog.mk-open-sheet .mk-dialog-box::before {
   }
 }
 
-/* "Se ve en: …" al lado de cada dato de Datos de la tienda. */
+/* "Se ve en: …" debajo de cada dato de Datos de la tienda. */
 .mk-seen-in {
-  margin-left: 0.5rem;
-  border-radius: 999px;
-  padding: 0.1rem 0.5rem;
-  background: color-mix(in oklab, var(--color-primary) 10%, transparent);
-  color: var(--color-primary);
-  font-size: 0.72rem;
-  font-weight: 500;
-  white-space: nowrap;
+  display: block;
+  margin-top: 0.25rem;
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+  font-size: 0.75rem;
 }
 
 /* Bandeja de subida de fotos: barra centrada abajo (en el panel, centrada en el contenido, al lado del menú). */

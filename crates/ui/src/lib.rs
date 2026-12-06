@@ -341,11 +341,12 @@ pub fn TeamSkeleton() -> impl IntoView {
                 <Skeleton class="h-5 w-24"/>{sk_line("w-96 max-w-full")}
                 <div class="flex gap-2"><Skeleton class="h-10 grow"/><Skeleton class="h-10 w-32"/><Skeleton class="h-10 w-24"/></div>
                 {sk_line("w-40")}
-                {(0..3).map(|_| view! {
+                {sk_line("w-[28rem] max-w-full")}
+                {(0..2).map(|_| view! {
                     <div class="flex items-center gap-3 border-t border-base-200 pt-3">
                         <Skeleton class="size-10 rounded-full"/>
                         <div class="flex grow flex-col gap-2">{sk_line("w-44")}{sk_line("w-56")}</div>
-                        <Skeleton class="h-8 w-28"/>
+                        <Skeleton class="h-8 w-28"/><Skeleton class="h-8 w-16"/>
                     </div>
                 }).collect_view()}
             }.into_any()))}
