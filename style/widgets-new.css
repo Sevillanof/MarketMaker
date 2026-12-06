@@ -599,6 +599,9 @@
 /* Más angosto todavía: el botón del menú queda solo con su ícono (su nombre
    para lectores de pantalla sigue siendo «Abrir el menú»). */
 @container nw (max-width:560px) {
+  /* El modo oscuro ya está dentro del menú (Modo oscuro): el nombre de la
+     tienda gana ese lugar en vez de quedar cortado. */
+  .nw-nav-icons .mk-modebtn { display:none; }
   .nw-nav-mobile-btn { font-size:0; gap:0; }
   .nw-navigation { padding-inline:3%; }
   .mk-m3 .nw-navigation .nw-nav-row { padding-inline:12px; }
