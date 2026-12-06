@@ -1032,12 +1032,12 @@ pub(super) fn TagsField(form: Form, store_tags: Vec<domain::TagCount>) -> impl I
                         view! {
                             <span class="inline-flex items-center gap-1 rounded-full bg-primary/10 py-0.5 pl-2.5 pr-1 text-sm text-primary">
                                 {t.clone()}
-                                <button type="button" class="cursor-pointer rounded-full px-1 opacity-60 hover:opacity-100" aria-label=format!("Sacar la etiqueta {t}")
+                                <button type="button" class="mk-hit cursor-pointer rounded-full px-1 opacity-60 hover:opacity-100" aria-label=format!("Sacar la etiqueta {t}")
                                     on:click=move |ev| { ev.stop_propagation(); form.tags.update(|l| l.retain(|x| x != &t2)); }>"✕"</button>
                             </span>
                         }
                     }).collect_view()}
-                    <input node_ref=input_ref class="min-w-32 grow bg-transparent py-0.5 outline-none"
+                    <input node_ref=input_ref class="min-w-32 grow bg-transparent py-0.5 outline-none max-sm:py-2"
                         placeholder=move || if form.tags.with(Vec::is_empty) { "Tocá para elegir o escribí una nueva" } else { "" }
                         role="combobox" aria-label="Agregar etiqueta" aria-autocomplete="list"
                         aria-controls="etiquetas-menu"

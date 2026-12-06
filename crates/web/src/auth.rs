@@ -393,6 +393,26 @@ pub async fn request_password_link(email: String) -> Result<CodeRequest, ServerF
     }
 }
 
+/// ¿Todavía sirve el enlace del email? Solo responde por la llave larga de un
+/// enlace (128 bits, no se adivina); con cualquier otra cosa dice que sí, así
+/// esto no sirve para probar códigos de 6 dígitos sin gastar intentos.
+#[server]
+pub async fn check_password_link(email: String, code: String) -> Result<bool, ServerFnError> {
+    let (Some(email), Some(code)) = (
+        domain::normalize_email(&email),
+        domain::normalize_code(&code),
+    ) else {
+        return Ok(false);
+    };
+    if code.len() != 32 {
+        return Ok(true);
+    }
+    let pool = crate::server::pool()?;
+    db::auth::link_key_is_valid(&pool, &email, &code)
+        .await
+        .map_err(crate::server::internal)
+}
+
 /// Sale de la cuenta: cierra todas sus sesiones, la de la plataforma y las
 /// de cada tienda (cada dirección tiene su propia cookie). Así, en una
 /// computadora compartida, nadie queda con el editor abierto.

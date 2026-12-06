@@ -174,6 +174,21 @@ pub enum CodeResult {
     Expired,
 }
 
+/// ¿Hay una llave de enlace vigente (sin usar y sin vencer) que coincida? No
+/// la gasta ni cuenta intentos: solo para avisar antes si el enlace ya no sirve.
+pub async fn link_key_is_valid(pool: &PgPool, email: &str, code: &str) -> sqlx::Result<bool> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM login_codes
+         WHERE email = $1 AND code_hash = $2 AND used_at IS NULL AND expires_at > now()
+           AND attempts < $3)",
+    )
+    .bind(email)
+    .bind(code_hash(email, code))
+    .bind(CODE_ATTEMPTS)
+    .fetch_one(pool)
+    .await
+}
+
 /// Revisa `code` contra los códigos vigentes de `email`: el último que pidió
 /// o la llave de su invitación. Si es correcto lo marca como usado y devuelve
 /// la cuenta, creándola si es la primera vez.

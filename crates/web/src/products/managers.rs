@@ -18,6 +18,8 @@ pub(super) fn TagManager(
     let editing = RwSignal::new(None::<String>);
     let name = RwSignal::new(String::new());
     let picked = RwSignal::new(Vec::<String>::new());
+    // Los que ya tenía la etiqueta al abrirla: van primero en la lista (no se reordena al tildar).
+    let first = RwSignal::new(Vec::<String>::new());
     let search = RwSignal::new(String::new());
     let problem = RwSignal::new(None::<String>);
     let saved = RwSignal::new(false);
@@ -31,6 +33,7 @@ pub(super) fn TagManager(
                 .map(|p| p.id.clone())
                 .collect()
         }));
+        first.set(picked.get_untracked());
         name.set(t.clone());
         editing.set(Some(t));
         search.set(String::new());
@@ -85,11 +88,15 @@ pub(super) fn TagManager(
     let busy = move || save.pending().get() || remove.pending().get();
     let shown = Memo::new(move |_| {
         let q = search.get();
+        let first = first.get();
         products.with(|ps| {
-            ps.iter()
+            let mut list = ps
+                .iter()
                 .filter(|p| domain::product_matches(p, &q))
                 .map(|p| (p.id.clone(), p.name.clone(), p.image_url.clone()))
-                .collect::<Vec<_>>()
+                .collect::<Vec<_>>();
+            list.sort_by_key(|(id, _, _)| !first.contains(id));
+            list
         })
     });
     let close = move |_| {
@@ -102,7 +109,7 @@ pub(super) fn TagManager(
         <div class="flex items-start gap-3">
             <div class="grow">
                 <h2 id="etiquetas-titulo" class="text-xl font-bold">"Etiquetas"</h2>
-                <p class="text-sm text-base-content/70">"Sirven para agrupar productos. Si sumás a tu tienda uno de los bloques de etiquetas (en el editor, en Productos), tus clientes las tocan para ver solo esos productos."</p>
+                <p class="text-sm text-base-content/70">"Sirven para agrupar productos. Con un bloque de etiquetas en tu tienda, tus clientes las tocan para ver solo esos."</p>
             </div>
             <button type="button" class="btn btn-ghost btn-sm btn-square" aria-label="Cerrar" on:click=close>"✕"</button>
         </div>

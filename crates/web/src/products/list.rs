@@ -357,8 +357,8 @@ pub(super) fn ProductList(slug: String, data: StoreProducts, first_ficha: Option
                 <button type="button" class="btn btn-primary" on:click=new_product>"+ Nuevo producto"</button>
             </div></div>
         }>
-            <div class="grid items-start gap-4 md:grid-cols-[320px_1fr] lg:grid-cols-[400px_1fr]">
-                <section class="card overflow-hidden bg-base-100 shadow-sm md:sticky md:top-4 md:max-h-[calc(100dvh-2rem)]" aria-label="Lista de productos">
+            <div class="grid items-start gap-4 min-[1360px]:grid-cols-[400px_minmax(0,1fr)]">
+                <section class="card overflow-hidden bg-base-100 shadow-sm md:sticky md:top-4 md:max-h-[calc(100dvh-2rem)]" class=("sm:max-[1359px]:hidden", move || ctx.phone_open.get()) aria-label="Lista de productos">
                     <div class="flex flex-col gap-2 border-b border-base-200 p-3">
                         <label class="input w-full max-sm:h-12">
                             <span class="text-base-content/50" aria-hidden="true">"⌕"</span>
@@ -602,7 +602,7 @@ pub(super) fn QuickPanel(ctx: ListCtx, product: Product) -> impl IntoView {
     let other_errors = move || {
         errors.with(|es| {
             es.iter()
-                .filter(|e| !matches!(error_field(e), "price" | "was" | "stock"))
+                .filter(|e| !matches!(error_field(e), "price" | "was" | "stock" | "name"))
                 .map(|e| view! { <p>{e.clone()}</p> })
                 .collect_view()
         })
@@ -611,7 +611,7 @@ pub(super) fn QuickPanel(ctx: ListCtx, product: Product) -> impl IntoView {
         view! {
             <label class="flex cursor-pointer items-center justify-between gap-3 rounded-box border border-base-300 px-4 py-3">
                 <span><span class="block font-semibold">"En la tienda"</span>
-                    <span class="block text-xs text-base-content/60">{move || if form.visible.get() { "Visible para los compradores" } else { "Oculto: no aparece en la tienda" }}</span></span>
+                    <span class="block text-xs text-base-content/60">{move || if form.visible.get() { "Visible en la tienda" } else { "Oculto: no aparece en la tienda" }}</span></span>
                 <input type="checkbox" class="toggle toggle-primary"
                     prop:checked=move || form.visible.get()
                     on:change=move |ev| form.visible.set(event_target_checked(&ev))/>
@@ -624,7 +624,7 @@ pub(super) fn QuickPanel(ctx: ListCtx, product: Product) -> impl IntoView {
     let menu_id_dup = menu_id.clone();
     let store_href = format!("{}/?ver={}", ctx.store_url.get_value(), product.id);
     view! {
-        <section class="mk-qpanel card bg-base-100 shadow-sm" class=("max-sm:hidden", move || !ctx.phone_open.get())
+        <section class="mk-qpanel card bg-base-100 shadow-sm" class=("max-[1359px]:hidden", move || !ctx.phone_open.get())
             aria-label=format!("Editar {}", product.name)>
             // Teléfono: volver, posición, anterior/siguiente y ⋯ (Borrar, lejos de Guardar).
             <div class="sticky top-0 z-10 flex items-center gap-2 border-b border-base-200 bg-base-100 px-3 py-2 sm:hidden">
@@ -640,6 +640,7 @@ pub(super) fn QuickPanel(ctx: ListCtx, product: Product) -> impl IntoView {
             </div>
             <div class="card-body gap-4 p-5 max-sm:p-4 max-sm:pb-40">
                 <div class="flex items-center gap-2 max-sm:hidden">
+                    <button type="button" class="btn btn-ghost btn-sm -ml-2 min-[1360px]:hidden" on:click=close_phone>"‹ Volver a la lista"</button>
                     <span class="text-sm text-base-content/60">{position}</span>
                     <span class="ml-auto text-sm text-base-content/60" role="status" aria-live="polite">
                         {move || if save.pending().get() { "Guardando…" } else { "" }}
@@ -670,9 +671,12 @@ pub(super) fn QuickPanel(ctx: ListCtx, product: Product) -> impl IntoView {
                     </div>
                     <div class="flex min-w-0 flex-col gap-3">
                         <input class="input input-ghost w-full px-1 text-xl font-bold" aria-label="Nombre"
+                            placeholder="Nombre del producto"
+                            class:input-error=move || errors.with(|es| es.iter().any(|e| error_field(e) == "name"))
                             maxlength=domain::PRODUCT_NAME_MAX
                             prop:value=move || form.name.get()
                             on:input=move |ev| form.name.set(event_target_value(&ev))/>
+                        <div class="-mt-2 min-h-4">{price_error("name")}</div>
                         <TagsField form store_tags/>
                         <div class="grid grid-cols-2 gap-3">
                             <label class="flex flex-col gap-1 text-xs text-base-content/70">"Precio"
@@ -709,13 +713,13 @@ pub(super) fn QuickPanel(ctx: ListCtx, product: Product) -> impl IntoView {
                 // Compu: Ficha completa, Borrar al centro, Descartar y Guardar.
                 // Teléfono: barra fija abajo, sin Borrar (está en ⋯).
                 <div class="mk-qfoot">
-                    <span class="text-right text-xs text-base-content/60 max-sm:hidden" class:invisible=move || !ctx.panel_dirty.get()>"Cambios sin guardar"</span>
                     <div class="mk-qfoot-row">
                         <span class="flex gap-1"><button type="button" class="btn max-sm:btn-ghost max-sm:px-1" on:click=ficha>"Ficha completa ›"</button>
                             <button type="button" class="btn btn-ghost max-sm:hidden" disabled=move || duplicate.pending().get() on:click=on_duplicate>"Duplicar"</button></span>
                         <span class="max-sm:hidden"><button type="button" class="btn btn-ghost btn-sm text-error" on:click=ask_delete>"Borrar"</button></span>
                         <span class="text-xs text-base-content/60 sm:hidden" class:invisible=move || !ctx.panel_dirty.get()>"Cambios sin guardar"</span>
-                        <span class="flex justify-end gap-2">
+                        <span class="flex items-center justify-end gap-2">
+                            <span class="mr-1 text-xs whitespace-nowrap text-base-content/60 max-sm:hidden" class:invisible=move || !ctx.panel_dirty.get()>"Cambios sin guardar"</span>
                             <button type="button" class="btn max-sm:btn-ghost" disabled=move || !ctx.panel_dirty.get() on:click=discard>"Descartar"</button>
                             <button type="button" class="btn btn-primary max-sm:hidden" disabled=move || save.pending().get() on:click=on_save>"Guardar"</button>
                         </span>

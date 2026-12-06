@@ -651,8 +651,15 @@ pub fn PanelSkeleton(kind: PanelSkeletonKind) -> impl IntoView {
             // Mi cuenta: foto, nombre, email, contraseña y acceso rápido; abajo
             // Salir y Borrar mi cuenta.
             <div class="flex flex-col gap-2"><Skeleton class="h-8 w-40"/>{sk_line("w-96 max-w-full")}</div>
-            {[5, 2].into_iter().map(|n| view! {
+            {[3, 2].into_iter().map(|n| view! {
                 <div class="rounded-2xl border border-base-300 bg-base-100">
+                    // La primera tarjeta empieza con la foto y el nombre.
+                    {(n == 3).then(|| view! {
+                        <div class="flex items-center gap-4 px-6 py-5 max-sm:px-4">
+                            <Skeleton class="size-14 shrink-0 rounded-full"/>
+                            <div class="flex flex-col gap-2">{sk_line("w-28")}<Skeleton class="h-3 w-16"/></div>
+                        </div>
+                    })}
                     {(0..n).map(|_| view! {
                         <div class="flex items-center gap-4 border-t border-base-300 px-6 py-4 first:border-0 max-sm:px-4">
                             <Skeleton class="size-[18px] shrink-0 max-sm:hidden"/>

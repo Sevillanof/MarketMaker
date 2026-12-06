@@ -3,7 +3,7 @@
 //! tienda.
 
 use crate::auth::{
-    change_password, load_account, request_password_link, save_avatar, save_name,
+    change_password, check_password_link, load_account, request_password_link, save_avatar, save_name,
     set_password_with_code, sign_in, sign_out,
 };
 use domain::{CodeRequest, Me, PasswordChange, PasswordSignIn, SetPassword};
@@ -47,6 +47,8 @@ enum Step {
     /// Llegó desde el enlace del email: elige la contraseña (y el nombre, si
     /// la cuenta es nueva).
     NewPassword { new_account: bool },
+    /// El enlace del email ya no sirve (venció o ya se usó): se ofrece pedir otro.
+    LinkExpired { new_account: bool },
 }
 
 /// El enlace del email trae `recuperar` (el email) y `codigo`.
@@ -118,12 +120,12 @@ pub fn SignInPage() -> impl IntoView {
         <div class="relative isolate flex min-h-dvh flex-col overflow-x-hidden bg-[#110e1c] text-white">
             <div class="pointer-events-none absolute inset-x-0 -top-72 -z-10 h-[800px] bg-[radial-gradient(closest-side,rgba(106,85,240,.45),transparent)]" aria-hidden="true"></div>
             <header class="flex items-center justify-between px-5 py-5 sm:px-10 sm:py-6">
-                <a href="/" class="text-lg"><Logo/></a>
-                <a href="/" class="text-sm text-white/65 hover:text-white">"← Volver al inicio"</a>
+                <a href="/" class="mk-hit text-lg"><Logo/></a>
+                <a href="/" class="mk-hit text-sm text-white/65 hover:text-white">"← Volver al inicio"</a>
             </header>
             <main class="flex flex-1 flex-col items-center px-4 pt-2 pb-12 sm:justify-center sm:pt-6">
                 <div data-theme="light" class="w-full max-w-[420px] rounded-[20px] bg-base-100 px-6 pt-7 pb-6 text-base-content shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)] sm:px-9 sm:pt-9 sm:pb-7">
-                    <Suspense fallback=|| view! { <ui::Skeleton class="h-80 w-full"/> }>
+                    <Suspense fallback=|| view! { <SignInSkeleton/> }>
                         {move || {
                             let link = link.clone();
                             Suspend::new(async move {
@@ -278,6 +280,21 @@ fn SignInForm(next: String, create: bool, link: Option<Link>) -> impl IntoView {
             set_password_with_code(e.clone(), c.clone(), nm.clone(), p.clone(), n.clone())
         },
     );
+    // Al abrir el enlace del email se revisa enseguida si todavía sirve, para no
+    // pedir la contraseña y recién después avisar que venció.
+    let check = Action::new(|(e, c): &(String, String)| check_password_link(e.clone(), c.clone()));
+    if let Step::NewPassword { new_account } = first {
+        Effect::new(move |done: Option<()>| {
+            if done.is_none() {
+                check.dispatch((email.get_untracked(), code.get_value()));
+            }
+        });
+        Effect::new(move |_| {
+            if let Some(Ok(false)) = check.value().get() {
+                step.set(Step::LinkExpired { new_account });
+            }
+        });
+    }
     let busy = move || login.pending().get() || ask.pending().get() || finish.pending().get();
     let fail = move |spot: Spot, text: &str| problem.set(Some((spot, text.to_string())));
     // Al escribir de nuevo, el aviso de error anterior se va.
@@ -333,7 +350,7 @@ fn SignInForm(next: String, create: bool, link: Option<Link>) -> impl IntoView {
 
     // Contraseña no aceptada: el mensaje es el mismo exista o no la cuenta,
     // para que Entrar no sirva para averiguar qué emails están en la lista.
-    let wrong_password = "El email o la contraseña no son correctos. Probá de nuevo o elegí otra con \"¿La olvidaste?\".";
+    let wrong_password = "El email o la contraseña no son correctos. Probá de nuevo o restablecela con \"¿La olvidaste?\".";
     Effect::new(move |_| {
         let Some(result) = login.value().get() else {
             return;
@@ -387,10 +404,14 @@ fn SignInForm(next: String, create: bool, link: Option<Link>) -> impl IntoView {
                     step.get_untracked(),
                     Step::NewPassword { new_account: true }
                 );
-                fail(
-                    Spot::Form,
-                    if new_account { expired_invite } else { expired },
-                )
+                if matches!(result, Ok(SetPassword::Expired)) {
+                    step.set(Step::LinkExpired { new_account });
+                } else {
+                    fail(
+                        Spot::Form,
+                        if new_account { expired_invite } else { expired },
+                    )
+                }
             }
             Ok(SetPassword::Weak { reason }) => problem.set(Some((Spot::Password, reason))),
             Ok(SetPassword::NotAllowed) => fail(Spot::Form, NOT_ALLOWED),
@@ -441,7 +462,7 @@ fn SignInForm(next: String, create: bool, link: Option<Link>) -> impl IntoView {
             </div>
         }
     };
-    let link = "text-sm font-semibold text-primary hover:underline disabled:opacity-50";
+    let link = "mk-hit text-sm font-semibold text-primary hover:underline disabled:opacity-50";
     let name_field = move || {
         view! {
             <div class="flex flex-col gap-1.5">
@@ -510,6 +531,11 @@ fn SignInForm(next: String, create: bool, link: Option<Link>) -> impl IntoView {
                     {email_field(true)}
                     {note_at(Spot::Form)}
                     {submit_btn("Mandarme el enlace", "Mandando…")}
+                    <p class="text-center text-sm text-base-content/60">
+                        "¿No tenés invitación? Escribinos a "
+                        <a class="font-semibold text-primary hover:underline" href="mailto:hola@mkr.com.ar">"hola@mkr.com.ar"</a>
+                        " y te la mandamos."
+                    </p>
                 </div>
             </form>
         }.into_any(),
@@ -561,6 +587,20 @@ fn SignInForm(next: String, create: bool, link: Option<Link>) -> impl IntoView {
                 </div>
                 <button type="button" class=format!("{link} mt-5")
                     on:click=move |_| { info.set(None); password.set(String::new()); goto(Step::SignIn) }>"← Volver a Entrar"</button>
+            </div>
+        }.into_any(),
+        Step::LinkExpired { new_account } => view! {
+            <div class="flex flex-col gap-4 text-center">
+                <span class="mx-auto grid size-12 place-items-center rounded-full bg-primary/10 text-xl" aria-hidden="true">"⏱"</span>
+                <h1 class="text-[28px] leading-tight font-extrabold tracking-tight">"Este enlace ya no sirve"</h1>
+                <p class="text-[15px] text-base-content/70">"Venció o ya se usó. Pedí uno nuevo y te lo mandamos al email."</p>
+                {note_at(Spot::Form)}
+                <button type="button" class="btn btn-primary h-12 text-[15px]" disabled=busy
+                    on:click=move |_| send_link(new_account)>
+                    {move || if busy() { "Enviando…" } else { "Pedir un enlace nuevo" }}
+                </button>
+                <button type="button" class=format!("{link} self-center")
+                    on:click=move |_| goto(Step::SignIn)>"Volver a Entrar"</button>
             </div>
         }.into_any(),
         Step::NewPassword { new_account } => view! {
@@ -720,7 +760,7 @@ fn AccountRows(account: domain::AccountInfo) -> impl IntoView {
             </AccountRow>
             <AccountRow icon="mail" label="Email"
                 action=view! {
-                    <a class="link link-hover text-xs" href="mailto:hola@mkr.com.ar?subject=Cambiar%20mi%20email">"Pedir cambio"</a>
+                    <a class="btn btn-outline btn-sm whitespace-nowrap border-base-300 bg-base-100" href="mailto:hola@mkr.com.ar?subject=Cambiar%20mi%20email">"Pedir cambio"</a>
                 }.into_any()>
                 <div class="truncate">{account.email.clone()}</div>
                 <div class="text-xs text-base-content/60">"Con este email entrás. Para cambiarlo, escribinos a hola@mkr.com.ar."</div>
@@ -778,7 +818,13 @@ fn DeleteAccountDialog(dialog: NodeRef<leptos::html::Dialog>, email: String) -> 
         <dialog node_ref=dialog class="modal" aria-labelledby="borrar-cuenta">
             <div class="modal-box max-w-md">
                 <h2 id="borrar-cuenta" class="text-lg font-bold">"¿Borrar tu cuenta?"</h2>
-                <p class="mt-1 text-sm text-base-content/70">"No se puede deshacer. Escribí "<b>{email}</b>" para confirmar."</p>
+                <p class="mt-1 text-sm text-base-content/70"><b class="text-base-content">"Se borra para siempre y no se puede deshacer."</b>" Se van a borrar:"</p>
+                <ul class="mt-2 ml-5 list-disc text-sm text-base-content/70">
+                    <li>"Tu cuenta y tu foto de perfil."</li>
+                    <li>"Tus fotos de «Mis fotos»."</li>
+                    <li>"Las tiendas que son solo tuyas, con sus productos y pedidos."</li>
+                </ul>
+                <p class="mt-3 text-sm text-base-content/70">"Para confirmar, escribí "<b class="text-base-content">{email}</b>"."</p>
                 <form class="mt-4 flex flex-col gap-3"
                     on:submit=move |ev| { ev.prevent_default(); problem.set(None); delete.dispatch(typed.get_untracked()); }>
                     <input class="input w-full" type="email" aria-label="Tu email" autocomplete="off"
@@ -943,6 +989,7 @@ fn PasswordDialog(
 ) -> impl IntoView {
     let current = RwSignal::new(String::new());
     let new = RwSignal::new(String::new());
+    let empty = RwSignal::new(0u8);
     let problem = RwSignal::new(None::<String>);
     let change = Action::new(|(c, n): &(String, String)| change_password(c.clone(), n.clone()));
     Effect::new(move |prev: Option<()>| {
@@ -975,20 +1022,33 @@ fn PasswordDialog(
     });
     view! {
         <dialog node_ref=dialog class="modal" aria-labelledby="clave-titulo"
-            on:close=move |_| { current.set(String::new()); new.set(String::new()); problem.set(None); }>
+            on:close=move |_| { current.set(String::new()); new.set(String::new()); problem.set(None); empty.set(0); }>
             <div class="modal-box max-w-md">
-                <form class="flex flex-col gap-4" on:submit=move |ev: leptos::ev::SubmitEvent| {
+                <form class="flex flex-col gap-4" novalidate on:submit=move |ev: leptos::ev::SubmitEvent| {
                     ev.prevent_default();
                     problem.set(None);
+                    empty.set(0);
+                    if has_password.get_untracked() && current.get_untracked().is_empty() {
+                        empty.set(1);
+                        return;
+                    }
+                    if new.get_untracked().is_empty() {
+                        empty.set(2);
+                        return;
+                    }
                     change.dispatch((current.get_untracked(), new.get_untracked()));
                 }>
                     <h2 id="clave-titulo" class="text-xl font-extrabold">
                         {move || if has_password.get() { "Cambiar contraseña" } else { "Elegir contraseña" }}
                     </h2>
                     {move || has_password.get().then(|| view! {
-                        <PasswordField value=current label="Contraseña actual" autocomplete="current-password"/>
+                        <PasswordField value=current label="Contraseña actual" autocomplete="current-password"
+                            bad=Signal::derive(move || empty.get() == 1)
+                            note=view! { {move || (empty.get() == 1).then(|| view! { <FieldNote ok=false text="Escribí tu contraseña actual."/> })} }.into_any()/>
                     })}
-                    <PasswordField value=new label="Contraseña nueva" autocomplete="new-password" meter=true/>
+                    <PasswordField value=new label="Contraseña nueva" autocomplete="new-password" meter=true
+                        bad=Signal::derive(move || empty.get() == 2)
+                        note=view! { {move || (empty.get() == 2).then(|| view! { <FieldNote ok=false text="Escribí la contraseña nueva."/> })} }.into_any()/>
                     {move || problem.get().map(|p| view! { <FieldNote ok=false text=p/> })}
                     <p class="text-sm text-base-content/60">"Al cambiarla, cerramos tu sesión en todos tus otros dispositivos."</p>
                     <div class="flex justify-end gap-2">
@@ -1028,4 +1088,21 @@ pub fn OwnerBar(me: Option<Me>) -> impl IntoView {
             </div>
         </Show>
     })
+}
+
+/// Mientras se sabe si ya entraste: la forma de la tarjeta de Entrar
+/// (título, subtítulo, email, contraseña, botón y el pie).
+#[component]
+fn SignInSkeleton() -> impl IntoView {
+    view! {
+        <div class="flex flex-col gap-6" aria-hidden="true">
+            <div class="flex flex-col gap-2.5"><ui::Skeleton class="h-8 w-3/4"/><ui::Skeleton class="h-4 w-full"/></div>
+            <div class="flex flex-col gap-4">
+                <div class="flex flex-col gap-1.5"><ui::Skeleton class="h-4 w-12"/><ui::Skeleton class="h-12 w-full"/></div>
+                <div class="flex flex-col gap-1.5"><ui::Skeleton class="h-4 w-24"/><ui::Skeleton class="h-12 w-full"/></div>
+            </div>
+            <ui::Skeleton class="h-12 w-full"/>
+            <ui::Skeleton class="mx-auto h-4 w-48"/>
+        </div>
+    }
 }
