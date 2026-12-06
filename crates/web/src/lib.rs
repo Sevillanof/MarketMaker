@@ -887,6 +887,15 @@ fn EditorPage() -> impl IntoView {
         domain::Site::Store(slug) => format!("{}/tienda/{slug}", site::platform_url()),
         domain::Site::Platform => "/".into(),
     };
+    // En el celular (menos de 800 px) solo está el aviso: el editor ni se arma.
+    // Se decide en el navegador; mientras tanto se ve el skeleton.
+    let wide = RwSignal::new(false);
+    Effect::new(move |_| {
+        let is_wide = leptos::web_sys::window()
+            .and_then(|w| w.match_media("(min-width: 800px)").ok().flatten())
+            .is_some_and(|m| m.matches());
+        wide.set(is_wide);
+    });
     view! {
         <Title text="Editor · MarketMaker"/>
         // El editor es solo para computadora; en el celular, un aviso.
@@ -903,8 +912,11 @@ fn EditorPage() -> impl IntoView {
                 }
                 match page.await {
                     Ok(initial) => view! {
-                        <Editor initial save publish/>
-                        <crate::help::HelpButton section=Signal::derive(|| panel::Section::Home) editor=true/>
+                        {move || wide.get().then(|| view! {
+                            <Editor initial=initial.clone() save publish/>
+                            <crate::help::HelpButton section=Signal::derive(|| panel::Section::Home) editor=true/>
+                        })}
+                        {move || (!wide.get()).then(|| view! { <ui::EditorSkeleton/> })}
                     }.into_any(),
                     Err(e) => view! {
                         <div class="p-8">
@@ -927,6 +939,9 @@ fn EditorOnDesktop(panel: String) -> impl IntoView {
     let send = Action::new(|_: &()| send_editor_link());
     view! {
         <div data-theme="light" class="min-h-screen bg-base-200 px-4 py-12 text-base-content min-[800px]:hidden">
+            <div class="mx-auto max-w-md">
+                <a class="btn btn-ghost mb-2 min-h-11 px-2" href=panel.clone()>"‹ Volver al panel"</a>
+            </div>
             <div class="card mx-auto max-w-md bg-base-100 shadow-sm"><div class="card-body gap-3">
                 <h1 class="card-title text-2xl text-balance">"El diseño se edita desde una computadora"</h1>
                 <p class="text-pretty text-base-content/75">"Desde el teléfono podés cargar productos, atender pedidos y ver cómo queda tu tienda."</p>
@@ -946,8 +961,8 @@ fn EditorOnDesktop(panel: String) -> impl IntoView {
                     })}
                 </div>
                 <div class="flex flex-wrap gap-2 border-t border-base-200 pt-3">
-                    <a class="btn btn-ghost min-h-11" href=format!("{panel}/pedidos")>"Ver pedidos"</a>
-                    <a class="btn btn-ghost min-h-11" href=format!("{panel}/productos")>"Ver productos"</a>
+                    <a class="btn min-h-11 flex-1" href=format!("{panel}/pedidos")>"Pedidos"</a>
+                    <a class="btn min-h-11 flex-1" href=format!("{panel}/productos")>"Productos"</a>
                 </div>
             </div></div>
         </div>

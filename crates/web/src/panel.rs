@@ -614,8 +614,8 @@ fn SideNav(
                     <button type="button" data-tour="Diseño" disabled=move || open.pending().get()
                         on:click=move |_| { open.dispatch(design_slug.clone()); }>
                         <ui::Icon class="size-[18px]" name="pencil"/>"Diseño"
-                        <span class="ml-auto text-xs text-base-content/70 max-sm:hidden">"Abre el editor"</span>
-                        <span class="ml-auto text-xs text-base-content/70 sm:hidden">"Solo computadora"</span>
+                        <span class="ml-auto text-xs text-base-content/70 max-[799px]:hidden">"Abre el editor"</span>
+                        <span class="ml-auto text-xs text-base-content/70 min-[800px]:hidden">"Solo computadora"</span>
                     </button>
                 </li>
                 {item(Section::Products, format!("{base}/productos"), "box", "Productos", 0)}
@@ -709,7 +709,7 @@ pub fn StoreHomePage() -> impl IntoView {
     let data = Resource::new(move || slug.get(), load_store_overview);
     view! {
         <leptos_meta::Title text="Inicio · MarketMaker"/>
-            <div class="flex w-full max-w-[1440px] flex-col gap-6 px-8 py-8 max-sm:gap-4 max-sm:px-4 max-sm:py-5">
+            <div class="flex w-full max-w-[1440px] flex-col gap-6 px-8 py-8 max-sm:gap-4 max-sm:px-4 max-sm:pt-5 max-sm:pb-20">
                 <Suspense fallback=|| view! { <ui::PanelSkeleton kind=ui::PanelSkeletonKind::Home/> }>
                     {move || Suspend::new(async move {
                         match data.await {
@@ -751,7 +751,7 @@ fn Kpi(
             <div class="card-body items-center gap-1 p-5 text-center">
                 <h2 class="text-xs font-bold uppercase tracking-wide text-base-content/60">{label}</h2>
                 <p class="whitespace-nowrap text-3xl font-bold tabular-nums max-sm:text-2xl">{value}</p>
-                {link.map(|(href, text)| view! { <a class="link link-primary link-hover text-sm font-semibold" href=href>{text}</a> })}
+                {link.map(|(href, text)| view! { <a class="link link-primary link-hover mk-hit-lg text-sm font-semibold" href=href>{text}</a> })}
                 {note.map(|n| view! { <p class="text-sm text-base-content/60">{n}</p> })}
             </div>
         </div>
@@ -782,7 +782,7 @@ fn StockKpi(low: i64, out: i64, href: String) -> impl IntoView {
                         </div>
                     }.into_any()
                 }}
-                <a class="link link-primary link-hover text-sm font-semibold" href=href>"Ver productos"</a>
+                <a class="link link-primary link-hover mk-hit-lg text-sm font-semibold" href=href>"Ver productos"</a>
             </div>
         </div>
     }
@@ -1007,7 +1007,7 @@ fn Overview(o: StoreOverview) -> impl IntoView {
                                     Some((href, text)) => view! { <a class=main href=href>{text}</a> }.into_any(),
                                     // Publicar se hace desde el editor, que es solo para computadora.
                                     None => view! {
-                                        <button type="button" class=format!("{main} max-sm:hidden") disabled=move || open.pending().get()
+                                        <button type="button" class=format!("{main} max-[799px]:hidden") disabled=move || open.pending().get()
                                             on:click=move |_| { open.dispatch(step_slug.clone()); }>"Editar diseño"</button>
                                     }.into_any(),
                                 }}
@@ -1059,7 +1059,7 @@ fn Overview(o: StoreOverview) -> impl IntoView {
                 <ui::Icon class="size-[18px]" name="external"/><span class="truncate">{format!("Ver {}", o.name)}</span><span class="sr-only">" (se abre en otra pestaña)"</span>
             </a>
             // El diseño se edita desde una computadora: en el teléfono no hay botón.
-            <button type="button" class="btn btn-primary max-sm:hidden" disabled=move || open.pending().get()
+            <button type="button" class="btn btn-primary max-[799px]:hidden" disabled=move || open.pending().get()
                 on:click=move |_| { open.dispatch(slug.clone()); }>
                 <ui::Icon class="size-[18px]" name="pencil"/>"Editar diseño"
             </button>
@@ -1094,13 +1094,13 @@ fn Overview(o: StoreOverview) -> impl IntoView {
         </section>
         {(!starting).then(|| view! { <WeekCard week=o.week.clone()/> })}
 
-        <div class=if starting { "grid items-start gap-4" } else { "grid items-start gap-4 lg:grid-cols-[3fr_2fr]" }>
-            <section class="card border border-base-300 bg-base-100" aria-labelledby="ultimos-pedidos">
+        <div class=if starting { "grid grid-cols-[minmax(0,1fr)] items-start gap-4" } else { "grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[3fr_2fr]" }>
+            <section class="card min-w-0 border border-base-300 bg-base-100" aria-labelledby="ultimos-pedidos">
                 <div class="card-body gap-0 p-5">
                     <div class="mb-2 flex items-center">
                         <h2 id="ultimos-pedidos" class="grow text-lg font-semibold">"Últimos pedidos"</h2>
                         {(!o.recent.is_empty()).then(|| view! {
-                            <a class="link link-primary link-hover text-sm font-semibold" href=orders_href.clone()>"Ver todos"</a>
+                            <a class="link link-primary link-hover mk-hit-lg text-sm font-semibold" href=orders_href.clone()>"Ver todos"</a>
                         })}
                     </div>
                     {if o.recent.is_empty() {
@@ -1114,12 +1114,12 @@ fn Overview(o: StoreOverview) -> impl IntoView {
                             <ul>
                                 {o.recent.into_iter().map(|r| view! {
                                     <li>
-                                        <a href=orders_href.clone() class="flex items-center gap-3 border-t border-base-300 py-3 hover:bg-base-200/60">
-                                            <span class="font-bold tabular-nums">"#"{r.number}</span>
-                                            <span class="min-w-0 grow truncate">{r.customer_name.clone()}</span>
+                                        <a href=orders_href.clone() class="flex items-center gap-3 border-t border-base-300 py-3 hover:bg-base-200/60 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-1">
+                                            <span class="font-bold tabular-nums max-sm:col-start-1 max-sm:row-start-1">"#"{r.number}</span>
+                                            <span class="min-w-0 grow truncate max-sm:col-start-1 max-sm:row-start-2">{r.customer_name.clone()}</span>
                                             <span class="text-sm text-base-content/60 max-sm:hidden">{domain::order_time_ar(&r.created_at)}</span>
-                                            {status_badge(r.status)}
-                                            <span class="w-28 shrink-0 whitespace-nowrap text-right tabular-nums max-sm:w-auto">{ui::format_price(r.total_cents)}</span>
+                                            <span class="max-sm:col-start-2 max-sm:row-start-2 max-sm:justify-self-end sm:contents">{status_badge(r.status)}</span>
+                                            <span class="w-28 shrink-0 whitespace-nowrap text-right tabular-nums max-sm:col-start-2 max-sm:row-start-1 max-sm:w-auto max-sm:justify-self-end">{ui::format_price(r.total_cents)}</span>
                                         </a>
                                     </li>
                                 }).collect_view()}
@@ -1171,7 +1171,7 @@ fn EditorHome(o: StoreOverview) -> impl IntoView {
                         <a class="btn btn-primary self-start" href=format!("{base}/productos")>"Cargar productos"</a>
                     </div>
                 </section>
-                <section class="card border border-base-300 bg-base-100 max-sm:hidden" aria-labelledby="editor-diseno">
+                <section class="card border border-base-300 bg-base-100 max-[799px]:hidden" aria-labelledby="editor-diseno">
                     <div class="card-body gap-3 p-5">
                         <h2 id="editor-diseno" class="text-lg font-bold">"Diseño"</h2>
                         <p class="text-sm text-base-content/70">"Cambiá cómo se ve la tienda."</p>
