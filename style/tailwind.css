@@ -2509,16 +2509,12 @@ dialog.mk-open-sheet .mk-dialog-box::before {
   }
 }
 
-/* "Se ve en: …" al lado de cada dato de Datos de la tienda. */
+/* "Se ve en: …" debajo de cada dato de Datos de la tienda. */
 .mk-seen-in {
-  margin-left: 0.5rem;
-  border-radius: 999px;
-  padding: 0.1rem 0.5rem;
-  background: color-mix(in oklab, var(--color-primary) 10%, transparent);
-  color: var(--color-primary);
-  font-size: 0.72rem;
-  font-weight: 500;
-  white-space: nowrap;
+  display: block;
+  margin-top: 0.25rem;
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+  font-size: 0.75rem;
 }
 
 /* Bandeja de subida de fotos: barra centrada abajo (en el panel, centrada en el contenido, al lado del menú). */
@@ -3755,7 +3751,9 @@ dialog.mk-open-center .mk-dialog-box {
   dialog.mk-open-center .mk-fd-body .nw-pdp-main { aspect-ratio: auto; }
 }
 @media (max-width: 700px) {
-  .mk-fd-body .nw-pdp-main { aspect-ratio: 1.45; max-height: 260px; }
+  .mk-fd-body .nw-pdp-main { aspect-ratio: 1.45; max-height: 260px; width: 100%; min-width: 0; }
+  /* Con max-height, el aspect-ratio hacía crecer la columna más que la ventana. */
+  .mk-fd-body .nw-pdp .nw-pdp-gallery { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 380px) {
   .mk-fd-body .nw-pdp-price strong { font-size: 2rem; }
@@ -4094,4 +4092,16 @@ body:has(dialog[open]) .mk-cart-bar { display: none; }
 .mk-help.mk-help-ed {
   right: auto;
   left: calc((4.5rem - 2.75rem) / 2);
+}
+
+/* Zonas de toque de 44 px en celular, sin mover el diseño: el área extra
+   es invisible y rodea al control. */
+@media (max-width: 700px) {
+  .mk-cd-x, .mk-co-link, .mk-co-coupon summary, .mk-co-steps button,
+  .nw-foot-link, .mk-fav { position: relative; }
+  .mk-cd-x::after, .mk-co-link::after, .mk-co-coupon summary::after,
+  .mk-co-steps button::after, .nw-foot-link::after, .mk-fav::after {
+    content: ""; position: absolute; inset: 50% auto auto 50%;
+    width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
+  }
 }

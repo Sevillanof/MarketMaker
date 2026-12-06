@@ -65,7 +65,7 @@ pub async fn load_team(slug: String) -> Result<Option<TeamInfo>, ServerFnError> 
             since: if m.joined {
                 format!("Se unió {}", domain::ago_es(m.since))
             } else {
-                format!("Invitada {}", domain::ago_es(m.since))
+                format!("Invitación enviada {}", domain::ago_es(m.since))
             },
             last_seen: m
                 .last_seen
@@ -419,10 +419,12 @@ pub fn TeamCard(slug: String) -> impl IntoView {
                     my_name.set(first);
                     let me_owner = team.me == "owner";
                     let pending = team.people.iter().filter(|p| !p.joined).count();
+                    let total = team.people.len();
+                    let people_word = if total == 1 { "persona" } else { "personas" };
                     let summary = if pending > 0 {
-                        format!("{} personas · {} pendiente{}", team.people.len(), pending, if pending == 1 { "" } else { "s" })
+                        format!("{total} {people_word} · {pending} invitación{} pendiente{}", if pending == 1 { "" } else { "es" }, if pending == 1 { "" } else { "s" })
                     } else {
-                        format!("{} personas", team.people.len())
+                        format!("{total} {people_word}")
                     };
                     view! {
                         <section class="card border border-base-300 bg-base-100" aria-labelledby="equipo-titulo">
@@ -514,7 +516,7 @@ pub fn TeamCard(slug: String) -> impl IntoView {
                         </div>
                         <ol class="mt-5 flex flex-col gap-3.5">
                             {move || {
-                                let store = store_name.get();
+                                let store = list.get().and_then(|r| r.ok().flatten()).map(|t| t.store_name).unwrap_or_else(|| store_name.get());
                                 let steps: Vec<(&str, &str)> = if has_account.get() {
                                     domain::TEAM_STEPS_OLD.to_vec()
                                 } else {
@@ -619,7 +621,7 @@ fn TeamRow(
                     let e = email_remove.clone();
                     view! {
                         <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                            <span>"Va a dejar de ver esta tienda."</span>
+                            <span>{if joined { "Va a dejar de ver esta tienda." } else { "Se cancela la invitación." }}</span>
                             <button type="button" class="btn btn-ghost btn-xs" on:click=move |_| confirming.set(None)>"Cancelar"</button>
                             <button type="button" class="btn btn-error btn-xs" disabled=move || remove.pending().get()
                                 on:click=move |_| { remove.dispatch(e.clone()); }>"Quitar"</button>
@@ -638,9 +640,10 @@ fn TeamRow(
                 })}
                 {p.manageable.then(|| view! {
                     <button type="button" aria-label=invite_label.clone() title=invite_label.clone()
-                        class=if was_sent { "btn btn-ghost btn-sm btn-square text-success" } else { "btn btn-ghost btn-sm btn-square text-primary" }
+                        class="btn btn-ghost btn-sm text-primary"
                         on:click=move |_| on_invite.run((email_invite.clone(), joined))>
-                        <ui::Icon class="size-5" name=if was_sent { "mail-check" } else { "mail" }/>
+                        <ui::Icon class="size-4" name=if was_sent { "mail-check" } else { "mail" }/>
+                        {if joined { "Avisar" } else if was_sent { "Reenviar" } else { "Enviar" }}
                     </button>
                 })}
                 {if p.manageable {
