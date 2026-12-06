@@ -763,21 +763,21 @@ fn Kpi(
 fn StockKpi(low: i64, out: i64, href: String) -> impl IntoView {
     view! {
         <div class="card border border-base-300 bg-base-100">
-            <div class="card-body items-center gap-1 p-5 text-center">
+            <div class="card-body items-center gap-1 p-5 px-3 text-center">
                 <h2 class="text-xs font-bold uppercase tracking-wide text-base-content/60">"Stock"</h2>
                 {if low == 0 && out == 0 {
                     view! { <p class="text-3xl font-bold max-sm:text-2xl">"Todo en orden"</p> }.into_any()
                 } else {
                     view! {
-                        <div class="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-3">
+                        <div class="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2">
                             <div>
                                 <p class="text-3xl font-bold tabular-nums text-warning-content/90 max-sm:text-2xl" class:text-base-content=low == 0 style=(low > 0).then_some("color:#b27400")>{low}</p>
-                                <p class="text-xs text-base-content/60">"con poco"</p>
+                                <p class="whitespace-nowrap text-xs text-base-content/60">"con poco"</p>
                             </div>
                             <span class="h-10 w-px bg-base-300" aria-hidden="true"></span>
                             <div>
                                 <p class="text-3xl font-bold tabular-nums max-sm:text-2xl" style=(out > 0).then_some("color:#c42b2b")>{out}</p>
-                                <p class="text-xs text-base-content/60">"sin stock"</p>
+                                <p class="whitespace-nowrap text-xs text-base-content/60">"sin stock"</p>
                             </div>
                         </div>
                     }.into_any()
@@ -1089,7 +1089,7 @@ fn Overview(o: StoreOverview) -> impl IntoView {
         <section aria-label="Resumen" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Kpi label="Para preparar" value=o.to_prepare.to_string() link=(orders_href.clone(), "Ver pedidos")/>
             <Kpi label="Esperando pago" value=o.awaiting_payment.to_string() link=(orders_href.clone(), "Ver pedidos")/>
-            <Kpi label="Vendido este mes" value=ui::format_price(o.month_cents).trim_end_matches(",00").to_string() note=month_note/>
+            <Kpi label="Ventas del mes" value=ui::format_price(o.month_cents).trim_end_matches(",00").to_string() note=month_note/>
             <StockKpi low=o.low_stock out=o.out_of_stock href=format!("{base}/productos")/>
         </section>
         {(!starting).then(|| view! { <WeekCard week=o.week.clone()/> })}

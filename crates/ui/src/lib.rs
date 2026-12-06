@@ -543,10 +543,11 @@ pub fn PanelSkeleton(kind: PanelSkeletonKind) -> impl IntoView {
             <div class="flex flex-col gap-2"><Skeleton class="h-8 w-40"/>{sk_line("w-80 max-w-full")}</div>
             {sk_card("gap-5", Box::new(|| view! {
                 // Mercado Pago: ícono, título, estado y el selector de cuotas.
-                <div class="flex items-start gap-4">
+                // En celular el estado baja debajo del texto, como en la pantalla.
+                <div class="flex items-start gap-4 max-sm:grid max-sm:grid-cols-[2.5rem_minmax(0,1fr)] max-sm:gap-y-3">
                     <Skeleton class="size-10 shrink-0 rounded-full"/>
                     <div class="flex grow flex-col gap-2">{sk_line("w-1/3")}{sk_line("w-1/2")}<Skeleton class="mt-2 h-3.5 w-48"/><Skeleton class="h-10 w-full max-w-xs"/></div>
-                    <Skeleton class="h-6 w-20 shrink-0 rounded-full"/>
+                    <Skeleton class="h-6 w-20 shrink-0 rounded-full max-sm:col-start-2"/>
                 </div>
                 // Transferencia y Acordar: ícono, dos líneas e interruptor.
                 {(0..2).map(|_| view! {
@@ -564,12 +565,12 @@ pub fn PanelSkeleton(kind: PanelSkeletonKind) -> impl IntoView {
             <div class="flex flex-col gap-2"><Skeleton class="h-8 w-40"/>{sk_line("w-96 max-w-full")}</div>
             {sk_card("gap-4", Box::new(|| view! {
                 // Retiro en el local: interruptor, dirección y horarios.
-                <div class="flex flex-col gap-3 rounded-box border border-base-300 p-4">
+                <div class="flex flex-col gap-3 rounded-box border border-base-300 p-4 max-sm:p-3">
                     <div class="flex items-center gap-3"><Skeleton class="h-6 w-12 rounded-full"/><div class="flex grow flex-col gap-2">{sk_line("w-1/4")}{sk_line("w-1/2")}</div></div>
                     <div class="grid gap-3 sm:grid-cols-2"><Skeleton class="h-10 w-full"/><Skeleton class="h-10 w-full"/></div>
                 </div>
                 // Envío a domicilio: costo, gratis desde y el aviso.
-                <div class="flex flex-col gap-3 rounded-box border border-base-300 p-4">
+                <div class="flex flex-col gap-3 rounded-box border border-base-300 p-4 max-sm:p-3">
                     <div class="flex items-center gap-3"><Skeleton class="h-6 w-12 rounded-full"/><div class="flex grow flex-col gap-2">{sk_line("w-1/4")}{sk_line("w-1/2")}</div></div>
                     <div class="grid gap-3 sm:grid-cols-2"><Skeleton class="h-10 w-full"/><Skeleton class="h-10 w-full"/></div>
                     <Skeleton class="h-10 w-full"/>

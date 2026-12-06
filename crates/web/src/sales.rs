@@ -428,10 +428,10 @@ fn DeliveryForm(slug: String, d: DeliverySettings) -> impl IntoView {
             </div>
         </div>
         <form class="card bg-base-100 shadow-sm" novalidate on:submit=move |ev| { ev.prevent_default(); auto.set(false); submit(); }>
-            <div class="card-body gap-4">
+            <div class="card-body gap-4 max-sm:p-3">
                 {move || problem("type").map(|m| view! { <p id="d-type-error" role="status" class="text-sm text-error">{m}</p> })}
 
-                <div class="rounded-box border border-base-300 p-4">
+                <div class="rounded-box border border-base-300 p-4 max-sm:p-3">
                     <label class="flex cursor-pointer items-center gap-3">
                         <input type="checkbox" class="toggle toggle-primary" id="d-pickup"
                             // Sin dirección el retiro no aparecería en la compra:
@@ -466,7 +466,7 @@ fn DeliveryForm(slug: String, d: DeliverySettings) -> impl IntoView {
                     })}
                 </div>
 
-                <div class="rounded-box border border-base-300 p-4">
+                <div class="rounded-box border border-base-300 p-4 max-sm:p-3">
                     <label class="flex cursor-pointer items-center gap-3">
                         <input type="checkbox" class="toggle toggle-primary" id="d-shipping"
                             prop:checked=move || shipping.get()
@@ -550,7 +550,7 @@ fn AndreaniCard(slug: String, panel: AndreaniPanel) -> impl IntoView {
     let account = RwSignal::new(panel.account);
     view! {
         <section class="card bg-base-100 shadow-sm" aria-labelledby="a-title">
-            <div class="card-body gap-4">
+            <div class="card-body gap-4 max-sm:p-3">
                 <div>
                     <h2 id="a-title" class="text-xl font-bold">"Envíos con Andreani"</h2>
                     <p class="text-sm text-base-content/70">

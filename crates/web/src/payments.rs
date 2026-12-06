@@ -250,8 +250,9 @@ fn Payments(slug: String, info: PaymentsInfo) -> impl IntoView {
         })}
         {move || save_problem.get().map(|p| view! { <p class="-mt-2 text-sm text-error">{p}</p> })}
         <div class="card divide-y divide-base-200 bg-base-100 shadow-sm">
-            // Mercado Pago
-            <div class="flex items-start gap-4 px-6 py-5">
+            // Mercado Pago. En celular el estado y «Desvincular» bajan debajo del
+            // texto, alineados con él, en vez de aplastarlo desde un costado.
+            <div class="flex items-start gap-4 px-6 py-5 max-sm:grid max-sm:grid-cols-[2.5rem_minmax(0,1fr)] max-sm:gap-y-3">
                 {method_icon("mp")}
                 <div class="min-w-0 flex-1">
                     <h2 class="font-bold" id="pay-mp">"Mercado Pago"</h2>
@@ -295,7 +296,7 @@ fn Payments(slug: String, info: PaymentsInfo) -> impl IntoView {
                 </div>
                 {move || match link.get() {
                     Some(_) => view! {
-                        <div class="flex shrink-0 items-center gap-2">
+                        <div class="flex shrink-0 items-center gap-2 max-sm:col-start-2">
                             <span class="badge badge-success badge-soft">"Vinculada"</span>
                             {move || (!confirm.get()).then(|| view! {
                                 <button class="btn btn-ghost btn-sm" on:click=move |_| confirm.set(true)>"Desvincular"</button>
@@ -303,10 +304,10 @@ fn Payments(slug: String, info: PaymentsInfo) -> impl IntoView {
                         </div>
                     }.into_any(),
                     None if !info.configured => view! {
-                        <span class="badge badge-ghost shrink-0">"Próximamente"</span>
+                        <span class="badge badge-ghost shrink-0 max-sm:col-start-2 max-sm:justify-self-start">"Próximamente"</span>
                     }.into_any(),
                     None => view! {
-                        <button class="btn btn-sm shrink-0 border-0 bg-[#009ee3] text-white hover:bg-[#008ac6]" disabled=busy
+                        <button class="btn btn-sm shrink-0 border-0 bg-[#009ee3] text-white hover:bg-[#008ac6] max-sm:col-start-2 max-sm:justify-self-start" disabled=busy
                             on:click=move |_| { mp_problem.set(None); connect.dispatch(()); }>
                             {move || if busy() { "Abriendo…" } else { "Vincular cuenta" }}
                         </button>
