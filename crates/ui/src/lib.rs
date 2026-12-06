@@ -410,7 +410,14 @@ pub fn PanelSkeleton(kind: PanelSkeletonKind) -> impl IntoView {
     };
     let body = match kind {
         PanelSkeletonKind::Home => view! {
-            {sk_head(2)}
+            // Escritorio: título y dos botones. Celular: título, un botón
+            // «Ver tienda» a todo el ancho y el aviso de pedidos por preparar.
+            <div class="max-sm:hidden">{sk_head(2)}</div>
+            <div class="flex flex-col gap-4 sm:hidden">
+                <div class="flex flex-col gap-2"><Skeleton class="h-8 w-56"/>{sk_line("w-40")}</div>
+                <Skeleton class="h-12 w-full"/>
+                <Skeleton class="h-40 w-full"/>
+            </div>
             <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 // Tarjetas centradas: título, número y enlace.
                 {(0..4).map(|_| sk_card("items-center", Box::new(|| view! {
