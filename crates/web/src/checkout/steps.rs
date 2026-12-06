@@ -329,7 +329,7 @@ pub(crate) fn Checkout(view: PageView, info: CheckoutInfo) -> impl IntoView {
                                         <h2 id="step-1" tabindex="-1" class="mk-co-h mk-h">"Tus datos"</h2>
                                         <p class="mk-co-sub">"Comprá sin crear una cuenta."</p>
                                         <TextField id="name" label="Nombre y apellido" value=f.name errors autocomplete="name" max=domain::NAME_MAX/>
-                                        <div class="grid gap-x-4 sm:grid-cols-2">
+                                        <div class="grid gap-x-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                                             <TextField id="phone" label="WhatsApp" value=f.phone errors autocomplete="tel" kind="tel" placeholder="11 5555-1234" max=30/>
                                             <TextField id="email" label="Email" value=f.email errors autocomplete="email" kind="email" placeholder="nombre@correo.com" max=domain::EMAIL_MAX/>
                                         </div>
@@ -362,14 +362,14 @@ pub(crate) fn Checkout(view: PageView, info: CheckoutInfo) -> impl IntoView {
                                             <BranchPicker f errors branches/>
                                         })}
                                         {move || f.delivery.get().needs_address().then(|| view! {
-                                            <div class="mt-1 grid gap-x-4 sm:grid-cols-[2fr_1fr]">
+                                            <div class="mt-1 grid gap-x-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                                                 <TextField id="address" label="Dirección" value=f.address errors autocomplete="street-address" placeholder="Calle, número, piso y depto." max=domain::ADDRESS_MAX/>
                                                 <TextField id="city" label="Localidad" value=f.city errors autocomplete="address-level2" placeholder="CABA" max=domain::CITY_MAX/>
                                             </div>
                                             // Con envío propio: la provincia y, si no se pidió
                                             // arriba para Andreani, el código postal.
                                             {(f.delivery.get() == Delivery::Shipping).then(|| view! {
-                                                <div class="grid gap-x-4 sm:grid-cols-[2fr_1fr]">
+                                                <div class="grid gap-x-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                                                     <ProvinceField f errors/>
                                                     {(!has_andreani).then(|| view! {
                                                         <TextField id="postal_code" label="Código postal" value=f.postal errors autocomplete="postal-code" inputmode="numeric" placeholder="1425" max=10/>

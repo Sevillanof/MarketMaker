@@ -673,6 +673,13 @@ pub fn CartChanges(cart: Cart, in_drawer: bool) -> impl IntoView {
 }
 
 /// Lo que el carrito dice del envío: el costo si es fijo y se conoce.
+/// `false` cuando el envío tiene costo y todavía no está sumado al total.
+fn shipping_in_total() -> bool {
+    use domain::ShippingHint as H;
+    let hint = use_context::<domain::StoreInfo>().map_or(H::Later, |s| s.delivery.cart_hint());
+    matches!(hint, H::Fixed { cents: 0, .. } | H::PickupOnly)
+}
+
 fn shipping_hint() -> String {
     use domain::ShippingHint as H;
     let hint = use_context::<domain::StoreInfo>().map_or(H::Later, |s| s.delivery.cart_hint());
@@ -991,7 +998,7 @@ pub fn CartDrawer(#[prop(optional)] in_checkout: bool) -> impl IntoView {
                         {free_goal.map(|goal| view! { <FreeShippingBar cart goal/> })}
                         <div class="flex justify-between text-sm text-base-content/75"><span>"Subtotal"</span><span>{move || format_price(cart.total_cents())}</span></div>
                         <div class="mt-1 flex justify-between text-sm text-base-content/75"><span>"Envío"</span><span>{shipping_hint()}</span></div>
-                        <div class="mk-cd-total"><span>"Total"</span><span>{move || format_price(cart.total_cents())}</span></div>
+                        <div class="mk-cd-total"><span>{if shipping_in_total() { "Total" } else { "Total sin envío" }}</span><span>{move || format_price(cart.total_cents())}</span></div>
                         {if in_checkout {
                             view! {
                                 <button type="button" class="btn btn-primary btn-block mk-cd-cta" on:click=move |_| close()>"Seguir con la compra"</button>
