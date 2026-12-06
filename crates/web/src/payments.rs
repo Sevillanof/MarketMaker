@@ -80,7 +80,7 @@ pub fn PaymentsPage() -> impl IntoView {
     view! {
         <leptos_meta::Title text="Cobros · MarketMaker"/>
             <div class="flex w-full max-w-[1440px] flex-col gap-5 px-8 max-sm:px-4 py-8 max-sm:py-5">
-                <Suspense fallback=|| view! { <ui::PanelSkeleton kind=ui::PanelSkeletonKind::Form/> }>
+                <Suspense fallback=|| view! { <ui::PanelSkeleton kind=ui::PanelSkeletonKind::Payments/> }>
                     {move || Suspend::new(async move {
                         match data.await {
                             Ok(Some(info)) => view! { <Payments slug=slug.get_untracked() info/> }.into_any(),
@@ -277,7 +277,8 @@ fn Payments(slug: String, info: PaymentsInfo) -> impl IntoView {
                     {move || mp_problem.get().map(|e| view! { <p class="mt-1 text-sm text-error">{e}</p> })}
                     {move || link.with(|l| l.is_some()).then(|| view! {
                         <fieldset class="fieldset mt-2 max-w-xs py-0">
-                            <label class="fieldset-legend" for="pay-installments">"Cuotas sin interés para mostrar"</label>
+                            <label class="fieldset-legend" for="pay-installments">"Cuotas sin interés para mostrar"
+                                <ui::HelpTip id="tip-installments" label="Cuotas sin interés" text="Se muestran en los precios. Activalas también en tu cuenta de Mercado Pago, que es la que las cobra."/></label>
                             <select id="pay-installments" class="select w-full"
                                 on:change=move |ev| {
                                     installments.set(event_target_value(&ev).parse().unwrap_or(0));
@@ -289,7 +290,6 @@ fn Payments(slug: String, info: PaymentsInfo) -> impl IntoView {
                                     </option>
                                 }).collect_view()}
                             </select>
-                            <p class="label whitespace-normal">"Se muestran en los precios. Activalas también en tu cuenta de Mercado Pago, que es la que las cobra."</p>
                         </fieldset>
                     })}
                 </div>
@@ -317,7 +317,9 @@ fn Payments(slug: String, info: PaymentsInfo) -> impl IntoView {
             <div class="flex items-start gap-4 px-6 py-5">
                 {method_icon("transfer")}
                 <div class="min-w-0 flex-1">
-                    <h2 class="font-bold" id="pay-transfer">"Transferencia"</h2>
+                    <h2 class="font-bold" id="pay-transfer">"Transferencia"
+                        {move || (transfer.get() && !transfer_ready()).then(|| view! { <span class="badge badge-warning badge-soft badge-sm ml-2 align-middle">"Incompleto"</span> })}
+                    </h2>
                     <p class="text-sm text-base-content/70" id="pay-transfer-desc">"Te transfieren a tu cuenta bancaria o virtual."</p>
                     {move || transfer.get().then(|| view! {
                         <div class="mt-3 grid max-w-xl gap-x-3 sm:grid-cols-2">
@@ -347,7 +349,8 @@ fn Payments(slug: String, info: PaymentsInfo) -> impl IntoView {
                             </fieldset>
                         </div>
                         <fieldset class="fieldset mt-1 max-w-xs py-0">
-                            <label class="fieldset-legend" for="pay-discount">"Descuento por transferencia "<span class="font-normal text-base-content/60">"(opcional)"</span></label>
+                            <label class="fieldset-legend" for="pay-discount">"Descuento por transferencia "<span class="font-normal text-base-content/60">"(opcional)"</span>
+                                <ui::HelpTip id="tip-discount" label="Descuento por transferencia" text="Se descuenta del total al pagar con transferencia y se muestra en los precios."/></label>
                             <label class="input w-32">
                                 <input id="pay-discount" type="number" inputmode="numeric" min="0" max=domain::TRANSFER_DISCOUNT_MAX
                                     prop:value=move || discount.get().to_string()
@@ -366,11 +369,11 @@ fn Payments(slug: String, info: PaymentsInfo) -> impl IntoView {
                                 <span class="text-base-content/60">"%"</span>
                             </label>
                             {move || discount_note.get().map(|m| view! { <p class="label whitespace-normal text-error">{m}</p> })}
-                            <p class="label whitespace-normal">"Se descuenta del total al pagar con transferencia y se muestra en los precios."</p>
                         </fieldset>
-                        <p class="mt-1 text-xs text-base-content/60">
+                        <p
+                            class=move || if alias.with(|a| a.trim().is_empty()) && alias_problem.get().is_none() { "mt-1 text-xs text-error" } else { "mt-1 text-xs text-base-content/60" }>
                             {move || if alias.with(|a| a.trim().is_empty()) && alias_problem.get().is_none() {
-                                "Escribí tu alias, CBU o CVU para activar la transferencia."
+                                "Falta el alias, CBU o CVU: sin eso la transferencia no se activa."
                             } else {
                                 "El comprador ve el alias y el titular después de confirmar la compra, en la página de su pedido y en el email."
                             }}

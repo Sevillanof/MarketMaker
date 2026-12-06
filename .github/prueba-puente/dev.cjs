@@ -65,7 +65,7 @@ const ANCHOS = [1100, 770, 360, 280];
     const r = el.getBoundingClientRect();
     return { w: Math.round(r.width), h: Math.round(el.scrollHeight), hijos: [...el.children].slice(0, 12).map((c) => { const k = c.getBoundingClientRect(); return `${Math.round(k.width)}x${Math.round(k.height)}`; }) };
   }, [sel, nivel]);
-  const pantallas = ['pagina', 'editor', 'checkout', 'reportes', 'equipo', 'comprador', 'panel-inicio', 'panel-lista', 'panel-pedidos', 'panel-cobros', 'panel-fotos', 'panel-ficha', 'panel-cupones', 'panel-datos', 'panel-cuenta'];
+  const pantallas = ['pagina', 'editor', 'checkout', 'reportes', 'equipo', 'comprador', 'panel-inicio', 'panel-lista', 'panel-pedidos', 'panel-cobros', 'panel-entregas', 'panel-fotos', 'panel-ficha', 'panel-cupones', 'panel-datos', 'panel-cuenta'];
   for (const s of pantallas) {
     await q.goto(`${BASE}/dev/skeleton?pantalla=${s}`, { waitUntil: 'domcontentloaded' }).catch(() => {});
     await q.waitForTimeout(400);

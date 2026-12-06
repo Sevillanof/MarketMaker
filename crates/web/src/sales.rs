@@ -251,7 +251,7 @@ pub fn SalesPage() -> impl IntoView {
     view! {
         <leptos_meta::Title text="Entregas · MarketMaker"/>
             <div class="flex w-full max-w-[1440px] flex-col gap-5 px-8 max-sm:px-4 py-8 max-sm:py-5 max-sm:pb-28">
-                <Suspense fallback=|| view! { <ui::PanelSkeleton kind=ui::PanelSkeletonKind::Form/> }>
+                <Suspense fallback=|| view! { <ui::PanelSkeleton kind=ui::PanelSkeletonKind::Delivery/> }>
                     {move || Suspend::new(async move {
                         match (data.await, andreani.await) {
                             (Ok(Some((_, d))), Ok(Some(panel))) => view! {
@@ -445,7 +445,8 @@ fn DeliveryForm(slug: String, d: DeliverySettings) -> impl IntoView {
                     {move || (true).then(|| view! {
                         <div class="mt-3 grid gap-x-4 sm:grid-cols-2">
                             <fieldset class="fieldset">
-                                <label class="fieldset-legend" for="d-address">"Dirección"</label>
+                                <label class="fieldset-legend" for="d-address">"Dirección"
+                                    <ui::HelpTip id="tip-address" label="Dirección" text="Cargá la dirección primero: después podés prender el retiro."/></label>
                                 <input id="d-address" class="input w-full" class:input-error=move || problem("address").is_some()
                                     aria-invalid=move || problem("address").is_some().to_string()
                                     aria-describedby=move || problem("address").is_some().then_some("d-address-error")
@@ -453,9 +454,7 @@ fn DeliveryForm(slug: String, d: DeliverySettings) -> impl IntoView {
                                     prop:value=move || address.get() on:input=move |ev| { address.set(event_target_value(&ev)); problems.update(|e| e.retain(|e| e.field != "address")); dirty(); }/>
                                 {move || match problem("address") {
                                     Some(m) => view! { <p id="d-address-error" class="label whitespace-normal text-error">{m}</p> }.into_any(),
-                                    None => address.with(|a| a.trim().is_empty()).then(|| view! {
-                                        <p class="label whitespace-normal">"Cargá la dirección primero: después podés prender el retiro."</p>
-                                    }).into_any(),
+                                    None => ().into_any(),
                                 }}
                             </fieldset>
                             <fieldset class="fieldset">
@@ -491,11 +490,10 @@ fn DeliveryForm(slug: String, d: DeliverySettings) -> impl IntoView {
                                 }}
                             </fieldset>
                             <fieldset class="fieldset sm:order-3 sm:col-span-2">
-                                <label class="fieldset-legend" for="d-note">"Aviso para el comprador"</label>
+                                <label class="fieldset-legend" for="d-note">"Aviso para el comprador"
+                                    <ui::HelpTip id="tip-note" label="Aviso para el comprador" text="Se ve al finalizar la compra, debajo de \"Envío a domicilio\". Por ejemplo: cuándo despachás o por dónde avisás."/></label>
                                 <input id="d-note" class="input w-full" maxlength=domain::SHIPPING_NOTE_MAX placeholder="Lo coordinamos por WhatsApp"
-                                    aria-describedby="d-note-hint"
                                     prop:value=move || note.get() on:input=move |ev| { note.set(event_target_value(&ev)); dirty(); }/>
-                                <p id="d-note-hint" class="label whitespace-normal">"Se ve al finalizar la compra, debajo de \"Envío a domicilio\". Por ejemplo: cuándo despachás o por dónde avisás."</p>
                             </fieldset>
                             <fieldset class="fieldset sm:order-2">
                                 <label class="fieldset-legend" for="d-free">"Gratis desde " <span class="font-normal text-base-content/60">"(opcional)"</span>
@@ -512,7 +510,7 @@ fn DeliveryForm(slug: String, d: DeliverySettings) -> impl IntoView {
                     })}
                 </div>
 
-                <div class="rounded-box border border-base-300 p-4">
+                <div class="px-1">
                     <fieldset class="fieldset max-w-xs">
                         <label class="fieldset-legend" for="d-min">"Pedido mínimo " <span class="font-normal text-base-content/60">"(opcional)"</span>
                             <ui::HelpTip id="tip-min" label="Pedido mínimo" text="Lo menos que tiene que sumar un pedido, sin contar el envío. Debajo de ese monto, el comprador no puede finalizar la compra y ve cuánto le falta."/></label>

@@ -336,7 +336,7 @@ fn Board(slug: String, orders: Vec<Order>) -> impl IntoView {
                 }
             }).collect_view()}
         </div>
-        <div class="grid grid-cols-4 items-start gap-4 max-sm:grid-cols-1">
+        <div class="grid grid-cols-2 items-start gap-4 max-sm:grid-cols-1 min-[1180px]:grid-cols-4">
             {OrderColumn::ALL.into_iter().map(|c| view! { <Column ctx column=c tab/> }).collect_view()}
         </div>
         {move || (!cancelled.with(Vec::is_empty)).then(|| view! {
@@ -412,7 +412,7 @@ fn BoardTools(ctx: BoardCtx) -> impl IntoView {
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
                 </summary>
                 <ul class="menu dropdown-content z-20 w-56 rounded-box bg-base-100 p-2 shadow-lg">
-                    <li class="menu-title">"Fechas"</li>
+                    <li class="menu-title !text-base-content/70">"Fechas"</li>
                     {ranges.into_iter().map(|(n, label)| view! {
                         <li><button type="button" class:menu-active=move || ctx.days.get() == n
                             on:click=move |ev| { close(ev); ctx.days.set(n); }>{label}</button></li>
@@ -608,7 +608,7 @@ fn Column(ctx: BoardCtx, column: OrderColumn, tab: RwSignal<OrderColumn>) -> imp
                 </For>
             </ul>
             {move || mine.with(Vec::is_empty).then(|| view! {
-                <p class="px-1 py-6 text-center text-sm text-base-content/50">"Ninguno"</p>
+                <p class="px-1 py-6 text-center text-sm text-base-content/70">"Ninguno"</p>
             })}
         </section>
     }
@@ -707,12 +707,12 @@ fn MoveMenu(ctx: BoardCtx, id: String, number: i32, status: OrderStatus) -> impl
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
             </summary>
             <ul class="menu dropdown-content z-10 w-52 rounded-box bg-base-100 p-2 shadow-lg">
-                <li class="menu-title">"Mover a…"</li>
+                <li class="menu-title !text-base-content/70">"Mover a…"</li>
                 {OrderColumn::ALL.into_iter().filter(|c| Some(*c) != here).map(|c| view! {
                     <li><button type="button" on:click=move |ev| { close(ev); ctx.ask_status(id.get_value(), c.status()); }>{c.title()}</button></li>
                 }).collect_view()}
                 {(status != OrderStatus::Cancelled).then(|| view! {
-                    <li><button type="button" class="text-error" on:click=move |ev| { close(ev); ctx.open.set(Some(id.get_value())); }>"Cancelar…"</button></li>
+                    <li><button type="button" class="text-[color-mix(in_oklab,var(--color-error)_65%,#000)]" on:click=move |ev| { close(ev); ctx.open.set(Some(id.get_value())); }>"Cancelar…"</button></li>
                 })}
             </ul>
         </details>
@@ -881,7 +881,7 @@ fn OrderDetail(ctx: BoardCtx, order: Order, confirm_cancel: RwSignal<bool>) -> i
                                 }.into_any()
                             } else {
                                 view! {
-                                    <button type="button" class="btn btn-ghost btn-sm text-error" on:click=move |_| confirm_cancel.set(true)>"Cancelar pedido…"</button>
+                                    <button type="button" class="btn btn-ghost btn-sm text-[color-mix(in_oklab,var(--color-error)_65%,#000)]" on:click=move |_| confirm_cancel.set(true)>"Cancelar pedido…"</button>
                                 }.into_any()
                             }}
                         </div>
