@@ -2147,6 +2147,13 @@ dialog.mk-cart::backdrop {
   position: relative;
 }
 .mk-tip-btn::after { content: ""; position: absolute; inset: -0.6rem; }
+/* Área de toque de 44 px en pantallas táctiles, sin mover nada del diseño. */
+.mk-hit { position: relative; }
+.mk-hit::after { content: ""; position: absolute; inset: -0.25rem -0.4rem; }
+@media (pointer: coarse) {
+  .mk-hit::after { inset: -0.6rem -0.5rem; }
+  .mk-tip-btn::after { inset: -1.05rem; }
+}
 .mk-tip-btn:hover, .mk-tip-btn[aria-expanded="true"] {
   color: var(--color-primary); border-color: var(--color-primary);
 }

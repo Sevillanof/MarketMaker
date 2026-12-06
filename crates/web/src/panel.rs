@@ -556,7 +556,7 @@ fn SideNav(
                     <ui::Icon class="size-[18px]" name="chevron-down"/>
                 </summary>
                 <ul class="dropdown-content menu z-20 mt-1 w-full rounded-box border border-base-300 bg-base-100 p-1.5 shadow-lg">
-                    <li class="menu-title">"Tus tiendas"</li>
+                    <li class="menu-title text-base-content/75">"Tus tiendas"</li>
                     {others.into_iter().map(|s| {
                         let on = s.slug == c.slug;
                         // Mis fotos y Mi cuenta leen la tienda una sola vez: ahí se

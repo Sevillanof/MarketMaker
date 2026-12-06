@@ -120,8 +120,8 @@ pub fn SignInPage() -> impl IntoView {
         <div class="relative isolate flex min-h-dvh flex-col overflow-x-hidden bg-[#110e1c] text-white">
             <div class="pointer-events-none absolute inset-x-0 -top-72 -z-10 h-[800px] bg-[radial-gradient(closest-side,rgba(106,85,240,.45),transparent)]" aria-hidden="true"></div>
             <header class="flex items-center justify-between px-5 py-5 sm:px-10 sm:py-6">
-                <a href="/" class="text-lg"><Logo/></a>
-                <a href="/" class="text-sm text-white/65 hover:text-white">"← Volver al inicio"</a>
+                <a href="/" class="mk-hit text-lg"><Logo/></a>
+                <a href="/" class="mk-hit text-sm text-white/65 hover:text-white">"← Volver al inicio"</a>
             </header>
             <main class="flex flex-1 flex-col items-center px-4 pt-2 pb-12 sm:justify-center sm:pt-6">
                 <div data-theme="light" class="w-full max-w-[420px] rounded-[20px] bg-base-100 px-6 pt-7 pb-6 text-base-content shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)] sm:px-9 sm:pt-9 sm:pb-7">
@@ -462,7 +462,7 @@ fn SignInForm(next: String, create: bool, link: Option<Link>) -> impl IntoView {
             </div>
         }
     };
-    let link = "text-sm font-semibold text-primary hover:underline disabled:opacity-50";
+    let link = "mk-hit text-sm font-semibold text-primary hover:underline disabled:opacity-50";
     let name_field = move || {
         view! {
             <div class="flex flex-col gap-1.5">
@@ -760,7 +760,7 @@ fn AccountRows(account: domain::AccountInfo) -> impl IntoView {
             </AccountRow>
             <AccountRow icon="mail" label="Email"
                 action=view! {
-                    <a class="link link-hover text-xs" href="mailto:hola@mkr.com.ar?subject=Cambiar%20mi%20email">"Pedir cambio"</a>
+                    <a class="btn btn-outline btn-sm whitespace-nowrap border-base-300 bg-base-100" href="mailto:hola@mkr.com.ar?subject=Cambiar%20mi%20email">"Pedir cambio"</a>
                 }.into_any()>
                 <div class="truncate">{account.email.clone()}</div>
                 <div class="text-xs text-base-content/60">"Con este email entrás. Para cambiarlo, escribinos a hola@mkr.com.ar."</div>

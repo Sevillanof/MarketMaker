@@ -611,7 +611,7 @@ pub(super) fn QuickPanel(ctx: ListCtx, product: Product) -> impl IntoView {
         view! {
             <label class="flex cursor-pointer items-center justify-between gap-3 rounded-box border border-base-300 px-4 py-3">
                 <span><span class="block font-semibold">"En la tienda"</span>
-                    <span class="block text-xs text-base-content/60">{move || if form.visible.get() { "Visible para los compradores" } else { "Oculto: no aparece en la tienda" }}</span></span>
+                    <span class="block text-xs text-base-content/60">{move || if form.visible.get() { "Visible en la tienda" } else { "Oculto: no aparece en la tienda" }}</span></span>
                 <input type="checkbox" class="toggle toggle-primary"
                     prop:checked=move || form.visible.get()
                     on:change=move |ev| form.visible.set(event_target_checked(&ev))/>
