@@ -510,9 +510,7 @@ dialog .mk-grid,
   cursor: grab;
   transition:
     left 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
-    top 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
-    width 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
-    height 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+    top 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   animation: mk-enter 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* El contenido del bloque recibe el puntero (hover, rueda, controles) pero
@@ -666,9 +664,7 @@ dialog .mk-grid,
 .mk-anode.mk-moving {
   z-index: 40;
   cursor: grabbing;
-  transition:
-    width 0.16s ease,
-    height 0.16s ease;
+  transition: none;
   animation: none;
 }
 .mk-anode.mk-moving > .mk-anode-box {
@@ -4089,13 +4085,17 @@ body:has(dialog[open]) .mk-cart-bar { display: none; }
 /* ===========================================================================
    Movimiento. Todo lo que se anima en la app se define acá, sobre las clases
    base (daisyUI, etiquetas) o sobre estas clases compartidas:
-     .mk-row         renglón de una lista (entra; ver `ui::smooth_list`)
+     .mk-row         renglón de una lista (aparece)
      .mk-panel-in    panel o contenido que reemplaza a otro
+     .mk-page-in     marco cuyo hijo es la página (cambia con cada una)
      .mk-bump        contador que cambió (ver `ui::Bump`)
-   Reglas: 120 a 260 ms; solo colores, opacidad y transformaciones (la altura,
-   solo en `details`); lo que se mueve va dentro de `no-preference`; un
-   contenedor nunca arranca en opacidad 0 (deja la pantalla en blanco). El
-   cambio de página lo maneja `web::motion` con View Transitions.
+   La regla que manda: una animación nunca cambia el diseño. La caja tiene su
+   tamaño final desde el primer cuadro: solo se animan opacidad, colores,
+   sombra y translate/scale (nunca ancho, alto, relleno ni letra), no se
+   superponen fotos de dos diseños (View Transitions solo para colores) y en
+   reposo no queda ningún translate ni scale. 120 a 260 ms, lo que se mueve va
+   dentro de `no-preference` y un contenedor nunca arranca en opacidad 0. Lo
+   controla `.github/prueba-puente/movimiento.cjs`.
    =========================================================================== */
 :root {
   --mk-quick: 120ms;
@@ -4105,14 +4105,16 @@ body:has(dialog[open]) .mk-cart-bar { display: none; }
 }
 
 /* Estados (hover, foco, elegido, error, desactivado): cambian de a poco.
-   `:where` deja ganar a cualquier regla propia; lo que ya declara su
-   transición (utilidades `transition-*`, toggles) queda como está. */
-:where(a, button, summary, label, tr, input, select, textarea, [role="tab"], [role="button"],
-  .btn, .tab, .badge, .card, .input, .select, .textarea, .link, .menu li > *):where(:not([class*="transition"], .toggle, .checkbox, .radio, .collapse, .modal, .swap)) {
-  transition-property: color, background-color, border-color, outline-color, box-shadow,
-    text-decoration-color, fill, stroke, opacity, translate, scale;
-  transition-duration: var(--mk-quick);
-  transition-timing-function: ease-out;
+   Va en la capa `base`: la transición propia de un componente o de una
+   utilidad le gana. */
+@layer base {
+  :where(a, button, summary, label, tr, input, select, textarea, [role="tab"], [role="button"],
+    .btn, .tab, .badge, .card, .input, .select, .textarea, .link, .menu li > *):where(:not(.toggle, .checkbox, .radio, .collapse, .modal, .swap)) {
+    transition-property: color, background-color, border-color, outline-color, box-shadow,
+      text-decoration-color, fill, stroke, opacity, translate, scale;
+    transition-duration: var(--mk-quick);
+    transition-timing-function: ease-out;
+  }
 }
 ::view-transition-group(root),
 ::view-transition-old(root),
@@ -4125,22 +4127,7 @@ body:has(dialog[open]) .mk-cart-bar { display: none; }
   pointer-events: none;
 }
 
-/* Mientras cambia una lista, cada renglón se sigue por separado y se desliza
-   a su nuevo lugar. */
-html[data-mk-list] .mk-row {
-  view-transition-name: match-element;
-  view-transition-class: mk-row;
-}
-::view-transition-group(.mk-row) {
-  animation-duration: var(--mk-slow);
-  animation-timing-function: var(--mk-ease);
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  :root {
-    interpolate-size: allow-keywords;
-  }
-
   /* Anclas de la misma página: el desplazamiento se ve. */
   html:has(a[href^="#"]) {
     scroll-behavior: smooth;
@@ -4155,23 +4142,26 @@ html[data-mk-list] .mk-row {
     translate: 0 -2px;
   }
 
-  /* Lo que aparece: renglones, paneles, avisos y errores en el lugar. */
+  /* Lo que aparece: la página nueva, renglones, paneles, avisos y errores.
+     Solo se funden, en su lugar y con su tamaño final. */
+  main > *,
+  .mk-page-in > *,
   .mk-row,
   .mk-panel-in,
   :where(.alert, .text-error, .validator-hint) {
-    transition-property: opacity, translate, color, background-color, border-color;
+    transition-property: opacity, color, background-color, border-color;
     transition-duration: var(--mk-base);
     transition-timing-function: var(--mk-ease);
   }
   @starting-style {
+    main > *,
+    .mk-page-in > *,
+    .mk-panel-in {
+      opacity: 0.35;
+    }
     .mk-row,
     :where(.alert, .text-error, .validator-hint) {
       opacity: 0.2;
-      translate: 0 -6px;
-    }
-    .mk-panel-in {
-      opacity: 0.35;
-      translate: 12px 0;
     }
   }
   /* El indicador de «cargando» de un botón. */
@@ -4186,23 +4176,8 @@ html[data-mk-list] .mk-row {
     }
   }
   .mk-bump {
-    display: inline-block;
     animation: mk-bump var(--mk-slow) var(--mk-ease);
   }
-  /* Lienzo del editor: el espacio entre bloques cambia suave. */
-  .mk-anode:not(.mk-moving, .mk-resizing) {
-    transition:
-      left 0.22s var(--mk-ease),
-      top 0.22s var(--mk-ease),
-      width 0.16s var(--mk-ease),
-      height 0.16s var(--mk-ease),
-      padding var(--mk-base) ease-out;
-  }
-  /* Con el borde tomado, el bloque sigue al puntero sin demora. */
-  .mk-anode.mk-resizing {
-    transition: none;
-  }
-
   /* Cajones y hojas: entran y salen deslizando, el fondo se funde. Donde no
      hay `overlay` (Safari, Firefox) la salida es inmediata. */
   dialog:is(.mk-cart, .mk-sheet) {
@@ -4213,7 +4188,7 @@ html[data-mk-list] .mk-row {
     transition-behavior: allow-discrete;
   }
   dialog:is(.mk-cart, .mk-sheet)[open] {
-    translate: 0 0;
+    translate: none;
   }
   dialog.mk-sheet {
     translate: 0 100%;
@@ -4223,7 +4198,7 @@ html[data-mk-list] .mk-row {
       translate: 0 100%;
     }
     dialog.mk-cart.mk-acct[open] {
-      translate: 0 0;
+      translate: none;
     }
   }
   @starting-style {
@@ -4265,7 +4240,7 @@ html[data-mk-list] .mk-row {
   }
   :is(.mk-navpop, .mk-bellpanel, .mk-pmenu, .mk-imp-menu, .mk-menu, .mk-colorpop, .mk-sheetpop):popover-open {
     opacity: 1;
-    translate: 0 0;
+    translate: none;
   }
   @starting-style {
     :is(.mk-navpop, .mk-bellpanel, .mk-pmenu, .mk-imp-menu, .mk-menu, .mk-colorpop, .mk-sheetpop):popover-open {
@@ -4274,27 +4249,14 @@ html[data-mk-list] .mk-row {
     }
   }
 
-  /* Secciones plegables (`details`): crecen al abrir y se achican al cerrar.
-     daisyUI ya anima `collapse` y `dropdown`. */
+  /* Secciones plegables (`details`): lo de adentro aparece fundido, ya con
+     su alto. daisyUI ya anima `collapse` y `dropdown`. */
   details:not(.collapse, .dropdown)::details-content {
-    block-size: 0;
-    /* En un `details` en columna flex, sin esto no baja de su contenido. */
-    min-block-size: 0;
-    overflow: clip;
-    transition:
-      block-size var(--mk-base) var(--mk-ease),
-      content-visibility var(--mk-base);
-    transition-behavior: allow-discrete;
+    opacity: 0;
+    transition: opacity var(--mk-base) ease-out;
   }
   details:not(.collapse, .dropdown)[open]::details-content {
-    block-size: auto;
-    /* Abierta del todo no recorta: los globos de ayuda pueden salirse. */
-    overflow: visible;
-    transition:
-      block-size var(--mk-base) var(--mk-ease),
-      content-visibility var(--mk-base),
-      overflow 0s var(--mk-base);
-    transition-behavior: allow-discrete;
+    opacity: 1;
   }
 
   /* Avisos de abajo: suben al llegar y bajan al irse (`data-leaving`). */
@@ -4322,6 +4284,6 @@ html[data-mk-list] .mk-row {
 }
 @keyframes mk-bump {
   from {
-    scale: 1.35;
+    opacity: 0.15;
   }
 }

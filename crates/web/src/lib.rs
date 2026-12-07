@@ -91,12 +91,12 @@ if(q.length==1){t0=Date.now();n=0;tick()}},true)})()"#;
 /// dirección lleva `?agent=1` (queda guardado en ese navegador) o si el
 /// navegador ya lo tiene guardado. Los visitantes comunes no lo bajan.
 const AGENT_LOADER: &str = r#"try{if(/[?&]agent=1(&|$)/.test(location.search))localStorage.mkAgent='1';
-if(localStorage.mkAgent==='1'){var a=document.createElement('script');a.src='/js/agent-bridge.js?v=1';document.head.appendChild(a)}}catch(e){}"#;
+if(localStorage.mkAgent==='1'){var a=document.createElement('script');a.src='/js/agent-bridge.js?v=2';document.head.appendChild(a)}}catch(e){}"#;
 
 /// `window.mkFade()`: promesa que se cumple cuando el navegador ya guardó la
 /// pantalla de ahora; lo que se cambie enseguida entra fundido. Sin View
 /// Transitions o con «menos movimiento» se cumple al instante. La usan
-/// `ui::cross_fade` y el botón de modo oscuro.
+/// `ui::fade_colors` y el botón de modo oscuro. Solo para cambios de color.
 const FADE: &str = r#"window.mkFade=function(){if(!document.startViewTransition||document.visibilityState!='visible'||matchMedia('(prefers-reduced-motion: reduce)').matches)return Promise.resolve();
 return new Promise(function(go){var t=document.startViewTransition(function(){return new Promise(function(done){go();setTimeout(done,0)})});t.ready.catch(function(){});t.finished.catch(function(){})})}"#;
 
@@ -249,10 +249,7 @@ fn HomePage() -> impl IntoView {
     Effect::new(move |_| {
         let next = url.with(|u| u.path().to_string());
         if next != path.get_untracked() {
-            leptos::task::spawn_local_scoped(async move {
-                ui::cross_fade().await;
-                path.set(next);
-            });
+            path.set(next);
         }
     });
     view! {

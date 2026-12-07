@@ -1,5 +1,5 @@
 //! Cambiar de página sin pantallas vacías: la anterior queda a la vista hasta
-//! que la nueva tiene sus datos, ahí se funden, y recién si tarda más de
+//! que la nueva tiene sus datos, ahí entra, y recién si tarda más de
 //! `ui::SKELETON_AFTER` aparece el skeleton de la pantalla que viene.
 
 use leptos::prelude::*;
@@ -23,8 +23,7 @@ pub fn provide_frame() {
     Effect::new(move |_| fresh.set_value(false));
 }
 
-/// La vista de una ruta, entregada cuando ya tiene sus datos y fundida con la
-/// anterior. Toda ruta de `App` va envuelta en esto; las páginas no cambian.
+/// La vista de una ruta, entregada cuando ya tiene sus datos. Toda ruta de `App` va envuelta en esto; las páginas no cambian.
 #[derive(Clone)]
 pub struct Smooth<V>(pub V);
 
@@ -36,9 +35,7 @@ impl<V: ChooseView> ChooseView for Smooth<V> {
         if !navigating || fresh {
             return self.0.choose().await;
         }
-        let view = AsyncTransition::run(|| self.0.choose()).await;
-        ui::cross_fade().await;
-        view
+        AsyncTransition::run(|| self.0.choose()).await
     }
 
     fn preload(&self) -> impl Future<Output = ()> {
@@ -83,7 +80,7 @@ pub fn PanelContent(children: Children) -> impl IntoView {
     let path = use_location().pathname;
     let kind = Memo::new(move |_| late.get().then(|| panel_kind(&path.get())).flatten());
     view! {
-        <div class="mk-panel-in" class:hidden=move || kind.get().is_some()>{children()}</div>
+        <div class="mk-page-in" class:hidden=move || kind.get().is_some()>{children()}</div>
         {move || kind.get().map(|kind| view! {
             <div class="flex w-full max-w-[1440px] flex-col gap-5 px-8 py-8 max-sm:px-4 max-sm:py-5">
                 <ui::PanelSkeleton kind/>

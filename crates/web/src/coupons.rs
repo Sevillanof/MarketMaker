@@ -169,7 +169,6 @@ fn Coupons(slug: String, info: CouponsInfo) -> impl IntoView {
     let slug = StoredValue::new(slug);
     let today = StoredValue::new(info.today);
     let coupons = RwSignal::new(info.coupons);
-    let rows = ui::smooth_list(move || coupons.get(), |c| c.id.clone());
     let problem = RwSignal::new(None::<String>);
     // Borrar: pide confirmar en la misma fila.
     let confirming = RwSignal::new(None::<String>);
@@ -314,7 +313,7 @@ fn Coupons(slug: String, info: CouponsInfo) -> impl IntoView {
                             </tr>
                         </thead>
                         <tbody>
-                            <For each=move || rows.get() key=|c| (c.id.clone(), c.active, c.uses, c.value, c.min_cents, c.expires.clone(), c.max_uses, c.code.clone()) let(c)>
+                            <For each=move || coupons.get() key=|c| (c.id.clone(), c.active, c.uses, c.value, c.min_cents, c.expires.clone(), c.max_uses, c.code.clone()) let(c)>
                                 {
                                     let status = c.status(&today.get_value());
                                     let cid = c.id.clone();

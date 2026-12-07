@@ -5,7 +5,7 @@
 use leptos::prelude::*;
 
 mod motion;
-pub use motion::{cross_fade, delayed, lingering, smooth_list, smoothly, Bump, SKELETON_AFTER};
+pub use motion::{delayed, fade_colors, lingering, Bump, SKELETON_AFTER};
 mod notify;
 pub use notify::{
     provide_notifier, use_notifier, NoticeAction, NoticeBell, NoticeHost, NoticeKind, Notifier,

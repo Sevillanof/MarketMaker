@@ -1,4 +1,4 @@
-//! Movimiento compartido por toda la app: el fundido de pantalla, lo que se
+//! Movimiento compartido por toda la app: el fundido de colores, lo que se
 //! queda a la vista mientras sale y la espera antes de mostrar un skeleton.
 //! Lo que es solo estilo (entradas y salidas) vive en `style/tailwind.css`.
 
@@ -11,11 +11,20 @@ pub const SKELETON_AFTER: Duration = Duration::from_millis(600);
 /// Lo que tarda en salir un dialog o un aviso; un poco más que su CSS.
 const EXIT: Duration = Duration::from_millis(350);
 
-/// Funde la pantalla de ahora con la que se arme apenas esto termina: espera a
-/// que el navegador guarde la imagen vieja y devuelve el control para cambiar
-/// el DOM. Sin View Transitions o con «menos movimiento» vuelve enseguida.
-/// El script es `window.mkFade` (ver `web::shell`). Solo en el navegador.
-pub async fn cross_fade() {
+/// Funde los colores de antes con los de `change` (el modo oscuro). Solo para
+/// cambios que dejan cada cosa en su lugar: la foto de antes se superpone con
+/// la de después, y si algo se movió los textos se ven encimados. Sin View
+/// Transitions o con «menos movimiento» se aplica sin animar. El script es
+/// `window.mkFade` (ver `web::shell`).
+pub fn fade_colors(change: impl FnOnce() + 'static) {
+    leptos::task::spawn_local(async move {
+        wait_snapshot().await;
+        change();
+    });
+}
+
+/// Espera a que el navegador guarde la imagen de ahora. Solo en el navegador.
+async fn wait_snapshot() {
     #[cfg(target_arch = "wasm32")]
     {
         use leptos::wasm_bindgen::{JsCast, JsValue};
@@ -33,64 +42,7 @@ pub async fn cross_fade() {
     }
 }
 
-/// Aplica un cambio fundiendo lo de antes con lo de después; los renglones
-/// `.mk-row` se deslizan a su nuevo lugar. Sin View Transitions o con «menos
-/// movimiento» se aplica sin animar. `change` corre un instante después.
-pub fn smoothly(change: impl FnOnce() + 'static) {
-    leptos::task::spawn_local(async move {
-        mark_list_change(true);
-        cross_fade().await;
-        change();
-        set_timeout(|| mark_list_change(false), EXIT);
-    });
-}
-
-/// Marca el documento para que los renglones se sigan por separado.
-fn mark_list_change(on: bool) {
-    let Some(root) = leptos::web_sys::window()
-        .and_then(|w| w.document())
-        .and_then(|d| d.document_element())
-    else {
-        return;
-    };
-    _ = if on {
-        root.set_attribute("data-mk-list", "")
-    } else {
-        root.remove_attribute("data-mk-list")
-    };
-}
-
-/// Una lista como se la ve: cuando entran, salen o se mueven renglones (según
-/// `key`) cambia con `smoothly`; si solo cambian sus datos, cambia al momento.
-pub fn smooth_list<T, K>(
-    source: impl Fn() -> Vec<T> + 'static,
-    key: impl Fn(&T) -> K + 'static,
-) -> Signal<Vec<T>>
-where
-    T: Clone + Send + Sync + 'static,
-    K: PartialEq,
-{
-    let held = RwSignal::new(untrack(&source));
-    let turn = StoredValue::new(0u32);
-    Effect::new(move |_| {
-        let next = source();
-        turn.update_value(|t| *t = t.wrapping_add(1));
-        let mine = turn.get_value();
-        let same = held.with_untracked(|h| h.iter().map(&key).eq(next.iter().map(&key)));
-        if same {
-            held.set(next);
-        } else {
-            smoothly(move || {
-                if turn.try_get_value() == Some(mine) {
-                    _ = held.try_set(next);
-                }
-            });
-        }
-    });
-    held.into()
-}
-
-/// Un contador que da un saltito cada vez que cambia.
+/// Un contador que parpadea cada vez que cambia, sin cambiar de caja.
 #[component]
 pub fn Bump(#[prop(into)] value: Signal<String>) -> impl IntoView {
     view! {

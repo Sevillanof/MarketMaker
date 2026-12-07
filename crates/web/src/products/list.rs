@@ -194,7 +194,6 @@ pub(super) fn ProductList(
                 .collect::<Vec<_>>()
         })
     });
-    let rows = ui::smooth_list(move || shown.get(), |p| p.id.clone());
 
     // Borrar, preguntando antes.
     let confirm = NodeRef::<leptos::html::Dialog>::new();
@@ -381,7 +380,7 @@ pub(super) fn ProductList(
                         </div>
                     </div>
                     <ul class="overflow-y-auto md:max-h-[calc(100dvh-10rem)]" aria-label="Productos">
-                        <For each=move || rows.get() key=|p| (p.id.clone(), p.name.clone(), p.price_cents, p.stock, p.in_stock, p.visible, p.image_url.clone(), p.category.clone()) let:p>
+                        <For each=move || shown.get() key=|p| (p.id.clone(), p.name.clone(), p.price_cents, p.stock, p.in_stock, p.visible, p.image_url.clone(), p.category.clone()) let:p>
                             {
                                 let id = p.id.clone();
                                 let id_sel = p.id.clone();

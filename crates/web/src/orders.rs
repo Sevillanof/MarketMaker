@@ -576,7 +576,6 @@ fn Column(ctx: BoardCtx, column: OrderColumn, tab: RwSignal<OrderColumn>) -> imp
                 .collect::<Vec<_>>()
         })
     });
-    let rows = ui::smooth_list(move || mine.get(), |o| (o.id.clone(), o.status));
     let heading = format!("col-{}", column.status().as_str());
     let labelled = heading.clone();
     view! {
@@ -604,7 +603,7 @@ fn Column(ctx: BoardCtx, column: OrderColumn, tab: RwSignal<OrderColumn>) -> imp
                 <span class="badge badge-ghost badge-sm"><ui::Bump value=Signal::derive(move || mine.with(Vec::len).to_string())/></span>
             </h2>
             <ul class="flex flex-col gap-2">
-                <For each=move || rows.get() key=|o| (o.id.clone(), o.status) let:o>
+                <For each=move || mine.get() key=|o| (o.id.clone(), o.status) let:o>
                     <li class="mk-row"><OrderCard ctx order=o/></li>
                 </For>
             </ul>

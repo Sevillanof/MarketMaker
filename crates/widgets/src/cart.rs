@@ -946,7 +946,6 @@ pub fn CartDrawer(#[prop(optional)] in_checkout: bool) -> impl IntoView {
         return ().into_any();
     };
     let dialog_ref = NodeRef::<leptos::html::Dialog>::new();
-    let rows = ui::smooth_list(move || cart.items(), |i| i.product.id.clone());
     Effect::new(move |_| {
         let Some(dialog) = dialog_ref.get() else {
             return;
@@ -1001,7 +1000,7 @@ pub fn CartDrawer(#[prop(optional)] in_checkout: bool) -> impl IntoView {
                     <ul class="mk-cd-list">
                         // Con clave: cambiar una cantidad no vuelve a dibujar la
                         // lista, así el foco se queda en el botón.
-                        <For each=move || rows.get() key=|i| i.product.id.clone() let:item>
+                        <For each=move || cart.items() key=|i| i.product.id.clone() let:item>
                             <CartRow item cart/>
                         </For>
                     </ul>

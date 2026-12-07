@@ -188,8 +188,76 @@
     return out;
   };
 
+  // ---- Diseño y movimiento ----
+  // Una foto de cada caja de la página, para comparar con y sin animaciones.
+  // Usa offset*/scroll*, que no cuentan translate ni scale: lo que difiera acá
+  // no es el movimiento sino el diseño. `paint` suma el aspecto (en reposo).
+  const PAINT = ['display', 'position', 'z-index', 'overflow-x', 'overflow-y', 'border-radius', 'border-width', 'border-color',
+    'box-shadow', 'color', 'background-color', 'font-size', 'line-height', 'white-space', 'opacity', 'translate', 'scale', 'transform',
+    'contain', 'align-items', 'justify-content', 'min-height', 'view-transition-name'];
+  const pathOf = (el) => {
+    const parts = [];
+    for (let e = el; e && e !== document.body; e = e.parentElement) {
+      parts.unshift(e.tagName.toLowerCase() + ':' + [...e.parentElement.children].filter((c) => !/^(SCRIPT|STYLE)$/.test(c.tagName)).indexOf(e));
+    }
+    return parts.join('>');
+  };
+  const lines = (el) => {
+    const tops = new Set();
+    for (const n of el.childNodes) {
+      if (n.nodeType !== 3 || !n.nodeValue.trim()) continue;
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      for (const r of rg.getClientRects()) if (r.width) tops.add(rnd((r.top - el.getBoundingClientRect().top) / 6));
+    }
+    return tops.size;
+  };
+  const layout = (opts = {}) => {
+    const de = document.documentElement;
+    const out = { page: { w: de.scrollWidth, h: de.scrollHeight, name: 'la página' } };
+    for (const el of document.body.querySelectorAll('*')) {
+      if (!(el instanceof HTMLElement) || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|OPTION)$/.test(el.tagName)) continue;
+      // Lo cerrado (una sección o un menú plegado) no cuenta.
+      if (!el.getClientRects().length || !el.checkVisibility({ visibilityProperty: true }) || el.closest('[data-leaving]')) continue;
+      const cs = getComputedStyle(el);
+      const e = { w: el.offsetWidth, h: el.offsetHeight, x: el.offsetLeft, y: el.offsetTop, lines: lines(el), scrollX: false, scrollY: false, cut: false };
+      if (/auto|scroll/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1) e.scrollX = true;
+      if (/auto|scroll/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) e.scrollY = true;
+      if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) e.cut = true;
+      if (opts.paint !== false) for (const p of PAINT) e[p] = cs.getPropertyValue(p);
+      e.name = el.tagName.toLowerCase() + '.' + (el.getAttribute('class') || '').slice(0, 60) + ' «' + norm(el.textContent).slice(0, 30) + '»';
+      out[pathOf(el)] = e;
+    }
+    return out;
+  };
+  // Transiciones y animaciones que cambian el diseño mientras se mueven (ancho,
+  // alto, relleno, letra…): el texto se parte o la caja salta a mitad de camino.
+  const RISKY = /^(all|width|height|(min|max)-(width|height|inline-size|block-size)|block-size|inline-size|padding.*|margin.*|font.*|letter-spacing|line-height|(row-|column-)?gap|flex.*|grid.*|border.*width|top|left|right|bottom|inset.*)$/;
+  const kebab = (k) => k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
+  const tag = (el) => (el.tagName.toLowerCase() + '.' + (el.getAttribute('class') || '').trim().split(/\s+/).slice(0, 8).join('.')).slice(0, 110);
+  const motion = () => {
+    const out = [];
+    for (const el of [document.documentElement, ...document.body.querySelectorAll('*')]) {
+      if (!(el instanceof HTMLElement) || !el.getClientRects().length) continue;
+      for (const pseudo of ['', '::before', '::after', ...(el.tagName === 'DETAILS' ? ['::details-content'] : [])]) {
+        const cs = getComputedStyle(el, pseudo || null);
+        const dur = cs.transitionDuration.split(',').map(parseFloat);
+        const bad = cs.transitionProperty.split(',').map((p) => p.trim()).filter((p, i) => RISKY.test(p) && dur[i % dur.length] > 0);
+        if (bad.length) out.push({ how: 'transición', props: bad.join(' '), pseudo, el: tag(el) });
+      }
+    }
+    for (const a of document.getAnimations()) {
+      const t = a.effect?.target;
+      if (!t || a instanceof CSSTransition) continue;
+      const frames = a.effect.getKeyframes();
+      const props = [...new Set(frames.flatMap((f) => Object.keys(f)))]
+        .filter((k) => RISKY.test(kebab(k)) && new Set(frames.map((f) => f[k])).size > 1);
+      if (props.length) out.push({ how: 'animación ' + (a.animationName || ''), props: props.map(kebab).join(' '), pseudo: a.effect.pseudoElement || '', el: tag(t) });
+    }
+    return out;
+  };
+
   window.agent = {
-    audit, measure, textIssues,
+    audit, measure, textIssues, layout, motion,
     snapshot: () => controls().map((c) => ({ name: c.name, role: c.el.getAttribute('role') || c.el.type || c.el.tagName.toLowerCase(), value: valueOf(c.el) })),
     async act({ steps, measure: m }) {
       const before = state();
