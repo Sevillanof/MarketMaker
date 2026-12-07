@@ -744,6 +744,9 @@ fn OrderDrawer(ctx: BoardCtx) -> impl IntoView {
         ctx.open.track();
         confirm_cancel.set(false);
     });
+    // El detalle se queda mientras el cajón sale.
+    let held = ui::lingering(move || order.get());
+    let shown = Memo::new(move |_| held.get().map(|(o, _)| o));
     view! {
         <dialog node_ref=dialog class="mk-cart" aria-labelledby="order-title"
             on:close=move |_| ctx.open.set(None)
@@ -754,7 +757,7 @@ fn OrderDrawer(ctx: BoardCtx) -> impl IntoView {
                     ctx.open.set(None);
                 }
             }>
-            {move || order.get().map(|o| view! { <OrderDetail ctx order=o confirm_cancel/> })}
+            {move || shown.get().map(|o| view! { <OrderDetail ctx order=o confirm_cancel/> })}
         </dialog>
     }
 }

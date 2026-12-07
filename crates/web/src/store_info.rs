@@ -74,6 +74,7 @@ pub fn StoreInfoPage() -> impl IntoView {
     // recurso creado durante la hidratación no coincide con el del servidor.
     let admin = Resource::new(move || slug.get(), store_admin);
     let reminder = Resource::new(move || slug.get(), cart_reminder);
+    let team = crate::team::team_data(Signal::derive(move || slug.get()));
     view! {
         <leptos_meta::Title text="Datos de la tienda · MarketMaker"/>
             <div class="flex w-full max-w-[1440px] flex-col gap-5 px-8 max-sm:px-4 pt-8 pb-24 max-sm:pt-5 max-sm:pb-28">
@@ -87,7 +88,7 @@ pub fn StoreInfoPage() -> impl IntoView {
                                 view! {
                                     <StoreInfoEditor slug=slug.get_untracked() form/>
                                     {reminder.map(|on| view! { <BuyerNoticesCard slug=slug.get_untracked() on/> })}
-                                    <crate::team::TeamCard slug=slug.get_untracked()/>
+                                    <crate::team::TeamCard slug=slug.get_untracked() data=team/>
                                     {admin.map(|(rest, paused)| view! {
                                         <StoreAdminCard slug=slug.get_untracked() name rest paused/>
                                     })}

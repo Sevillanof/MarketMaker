@@ -258,19 +258,35 @@ pub async fn send_team_invitation(
     }
 }
 
+/// La lista del equipo. La pide la página junto con sus otros datos (ver
+/// [`TeamCard`]): así la sección no llega después con su propio skeleton.
+#[derive(Clone, Copy)]
+pub struct TeamData {
+    version: RwSignal<u32>,
+    list: Resource<Result<Option<TeamInfo>, ServerFnError>>,
+}
+
+pub fn team_data(slug: Signal<String>) -> TeamData {
+    let version = RwSignal::new(0u32);
+    let list = Resource::new(
+        move || (slug.get(), version.get()),
+        |(slug, _)| load_team(slug),
+    );
+    TeamData { version, list }
+}
+
 /// La sección "Equipo" de Datos de la tienda: quién trabaja en la tienda, con
 /// el rol de cada persona, y un campo para sumar a otra. Solo la ven el dueño
 /// y los administradores.
 #[component]
-pub fn TeamCard(slug: String) -> impl IntoView {
+pub fn TeamCard(slug: String, data: TeamData) -> impl IntoView {
+    let TeamData { version, list } = data;
     let slug = StoredValue::new(slug);
-    let version = RwSignal::new(0u32);
     let email = RwSignal::new(String::new());
     let role = RwSignal::new("editor".to_string());
     let problem = RwSignal::new(None::<String>);
     let sent = RwSignal::new(None::<String>);
     let confirming = RwSignal::new(None::<String>);
-    let list = Resource::new(move || version.get(), move |_| load_team(slug.get_value()));
     let add = Action::new(move |(e, r): &(String, String)| {
         add_team_member(slug.get_value(), e.clone(), r.clone())
     });

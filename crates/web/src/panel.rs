@@ -353,10 +353,13 @@ fn Shell(slug: Signal<String>, section: Signal<Section>, children: Children) -> 
     let location = leptos_router::hooks::use_location();
     let opening = RwSignal::new(false);
     provide_context(OpeningEditor(opening));
+    let opening_late = ui::delayed(opening, ui::SKELETON_AFTER);
     // Los avisos se corren a la derecha del menú mientras estás en el panel.
     let notifier = ui::use_notifier();
     notifier.set_in_panel(true);
     on_cleanup(move || notifier.set_in_panel(false));
+    // La primera página de un marco nuevo no tiene anterior que mostrar.
+    crate::motion::provide_frame();
     // Los "Ver cómo" de los Primeros pasos abren la Ayuda en su película.
     provide_context(crate::help::HelpRequest(RwSignal::new(None)));
     // Se vuelve a pedir en cada cambio de página para refrescar el número de
@@ -439,7 +442,7 @@ fn Shell(slug: Signal<String>, section: Signal<Section>, children: Children) -> 
                     <p class="min-w-0 truncate text-lg font-bold sm:hidden">{move || section.get().title()}</p>
                     <ui::NoticeBell id="mk-bell-mobile" class="ml-auto max-sm:size-12"/>
                 </header>
-                {children()}
+                <crate::motion::PanelContent>{children()}</crate::motion::PanelContent>
             </div>
             <div class="drawer-side z-30">
                 <label for="mk-panel-nav" aria-label="Cerrar el menú" class="drawer-overlay"></label>
@@ -461,7 +464,8 @@ fn Shell(slug: Signal<String>, section: Signal<Section>, children: Children) -> 
                     </Transition>
                 </aside>
             </div>
-            <Show when=move || opening.get()>
+            // La pantalla del panel se queda; solo si tarda aparece el skeleton.
+            <Show when=move || opening_late.get()>
                 <div class="fixed inset-0 z-[60] max-sm:hidden"><ui::EditorSkeleton/></div>
                 <div class="fixed inset-0 z-[60] grid place-items-center bg-base-200 sm:hidden" role="status" aria-label="Abriendo">
                     <span class="loading loading-spinner loading-lg text-primary"></span>

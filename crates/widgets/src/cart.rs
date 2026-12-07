@@ -591,6 +591,15 @@ fn CartQty(
 #[component]
 fn UndoToast(cart: Cart, in_drawer: bool) -> impl IntoView {
     let show = move || cart.removed.with(|r| r.is_some()) && cart.open.get() == in_drawer;
+    // El aviso se queda mientras sale.
+    let held = ui::lingering(move || {
+        show().then(|| {
+            cart.removed
+                .with(|r| r.as_ref().map(|r| r.name.clone()).unwrap_or_default())
+        })
+    });
+    let name = Memo::new(move |_| held.get().map(|(n, _)| n));
+    let leaving = move || held.get().is_some_and(|(_, l)| l);
     let class = if in_drawer {
         "pointer-events-none absolute inset-x-6 bottom-64 z-10 flex justify-center"
     } else {
@@ -598,10 +607,9 @@ fn UndoToast(cart: Cart, in_drawer: bool) -> impl IntoView {
     };
     view! {
         <div class=class role="status" aria-live="polite">
-            {move || show().then(|| {
-                let name = cart.removed.with(|r| r.as_ref().map(|r| r.name.clone()).unwrap_or_default());
+            {move || name.get().map(|name| {
                 view! {
-                    <div class="mk-undo pointer-events-auto flex items-center gap-2 rounded-box bg-neutral py-2 pr-2 pl-4 text-sm text-neutral-content shadow-lg">
+                    <div data-leaving=leaving class="mk-undo pointer-events-auto flex items-center gap-2 rounded-box bg-neutral py-2 pr-2 pl-4 text-sm text-neutral-content shadow-lg">
                         <span>"Quitaste "<b>{name}</b></span>
                         <button type="button" class="btn btn-sm btn-ghost text-neutral-content underline hover:bg-white/10"
                             on:click=move |_| cart.undo()>"Deshacer"</button>
@@ -898,11 +906,13 @@ pub fn CartBar() -> impl IntoView {
             .map(|i| i.product.image_url)
             .collect::<Vec<_>>()
     });
+    // La barra se queda mientras sale.
+    let held = ui::lingering(move || shown.get().then_some(()));
     view! {
-        <Show when=move || shown.get()>
+        <Show when=move || held.get().is_some()>
             // Lugar para que la barra no tape el final de la página.
             <div class="h-20" aria-hidden="true"></div>
-            <div class="mk-cart-bar fixed inset-x-0 bottom-0 z-40 border-t border-base-300 bg-base-100 shadow-[0_-6px_24px_rgba(0,0,0,0.08)]">
+            <div data-leaving=move || held.get().is_some_and(|(_, l)| l) class="mk-cart-bar fixed inset-x-0 bottom-0 z-40 border-t border-base-300 bg-base-100 shadow-[0_-6px_24px_rgba(0,0,0,0.08)]">
                 <div class="mx-auto flex h-18 max-w-[1120px] items-center gap-4 px-4">
                     <div class="flex shrink-0" aria-hidden="true">
                         {move || thumbs.get().into_iter().map(|src| view! {
