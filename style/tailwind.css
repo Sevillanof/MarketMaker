@@ -3765,6 +3765,8 @@ dialog.mk-open-center .mk-dialog-box {
    (el contenedor no cuenta); en celular quedan pegados al fondo de la ventana. */
 .mk-fd-buy { display: contents; }
 .mk-fd-body .nw-pdp-buy > .mk-pbtn > .mk-fd-buy { order: 5; }
+/* Producto agotado: su barra (sin .mk-pbtn) va también después del precio. */
+.mk-fd-body .nw-pdp-buy > .mk-fd-buy { order: 5; }
 .mk-fd-body .mk-fd-buy > * { order: 5; }
 @media (max-width: 700px) {
   .mk-fd-body .mk-fd-buy,
