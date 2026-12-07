@@ -390,7 +390,7 @@ pub(super) fn ProductList(
                         </label>
                         <div class="tabs tabs-box tabs-sm grid grid-cols-4 max-sm:tabs-md" role="group" aria-label="Filtrar">
                             {Filter::ALL.into_iter().map(|(f, label)| view! {
-                                <button type="button" class="tab px-1" class:tab-active=move || filter.get() == f
+                                <button type="button" class="tab px-1 text-base-content/80" class:tab-active=move || filter.get() == f
                                     aria-pressed=move || (filter.get() == f).to_string()
                                     on:click=move |_| filter.set(f)>{label}</button>
                             }).collect_view()}

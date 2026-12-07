@@ -1051,7 +1051,7 @@ fn Overview(o: StoreOverview) -> impl IntoView {
                 <h2 id="lista-para-vender" class="grow text-lg font-semibold">
                     {if done == total { "Tu tienda, lista para vender" } else { "Primeros pasos" }}
                 </h2>
-                <span class="text-sm text-base-content/60">{format!("{done} de {total}")}</span>
+                <span class="whitespace-nowrap pl-2 text-sm text-base-content/60">{format!("{done} de {total}")}</span>
             </div>
             <progress class="progress progress-primary mb-2 h-2 w-full" value=done max=total
                 aria-label=format!("{done} de {total} pasos listos")></progress>
@@ -1185,7 +1185,7 @@ fn Overview(o: StoreOverview) -> impl IntoView {
         </section>
         {(!starting).then(|| view! { <WeekCard week=o.week.clone()/> })}
 
-        <div class=if starting { "grid grid-cols-[minmax(0,1fr)] items-start gap-4" } else { "grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[3fr_2fr]" }>
+        <div class=if starting { "grid grid-cols-[minmax(0,1fr)] items-start gap-4" } else { "grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[3fr_2fr]" }>
             <section class="card min-w-0 border border-base-300 bg-base-100" aria-labelledby="ultimos-pedidos">
                 <div class="card-body gap-0 p-5">
                     <div class="mb-2 flex items-center">
@@ -1208,7 +1208,7 @@ fn Overview(o: StoreOverview) -> impl IntoView {
                                         <a href=orders_href.clone() class="flex items-center gap-3 border-t border-base-300 py-3 hover:bg-base-200/60 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-1">
                                             <span class="font-bold tabular-nums max-sm:col-start-1 max-sm:row-start-1">"#"{r.number}</span>
                                             <span class="min-w-0 grow truncate max-sm:col-start-1 max-sm:row-start-2">{r.customer_name.clone()}</span>
-                                            <span class="text-sm text-base-content/60 max-sm:hidden">{domain::order_time_ar(&r.created_at)}</span>
+                                            <span class="whitespace-nowrap text-sm text-base-content/60 max-sm:hidden">{domain::order_time_ar(&r.created_at)}</span>
                                             <span class="max-sm:col-start-2 max-sm:row-start-2 max-sm:justify-self-end sm:contents">{status_badge(r.status)}</span>
                                             <span class="w-28 shrink-0 whitespace-nowrap text-right tabular-nums max-sm:col-start-2 max-sm:row-start-1 max-sm:w-auto max-sm:justify-self-end">{ui::format_price(r.total_cents)}</span>
                                         </a>
