@@ -169,6 +169,7 @@ fn Coupons(slug: String, info: CouponsInfo) -> impl IntoView {
     let slug = StoredValue::new(slug);
     let today = StoredValue::new(info.today);
     let coupons = RwSignal::new(info.coupons);
+    let rows = ui::smooth_list(move || coupons.get(), |c| c.id.clone());
     let problem = RwSignal::new(None::<String>);
     // Borrar: pide confirmar en la misma fila.
     let confirming = RwSignal::new(None::<String>);
@@ -313,7 +314,7 @@ fn Coupons(slug: String, info: CouponsInfo) -> impl IntoView {
                             </tr>
                         </thead>
                         <tbody>
-                            <For each=move || coupons.get() key=|c| (c.id.clone(), c.active, c.uses, c.value, c.min_cents, c.expires.clone(), c.max_uses, c.code.clone()) let(c)>
+                            <For each=move || rows.get() key=|c| (c.id.clone(), c.active, c.uses, c.value, c.min_cents, c.expires.clone(), c.max_uses, c.code.clone()) let(c)>
                                 {
                                     let status = c.status(&today.get_value());
                                     let cid = c.id.clone();
@@ -324,7 +325,7 @@ fn Coupons(slug: String, info: CouponsInfo) -> impl IntoView {
                                     let edit_c = c.clone();
                                     let label = format!("Activar el cupón {}", c.code);
                                     view! {
-                                        <tr class="align-middle">
+                                        <tr class="mk-row align-middle">
                                             <th scope="row" class="font-normal"><span class="rounded-md bg-primary/10 px-2 py-1 font-mono font-bold tracking-wide text-primary">{c.code.clone()}</span></th>
                                             <td class="font-semibold">{c.value_text()}</td>
                                             <td class="text-sm text-base-content/75">{condition_text(&c, &today.get_value())}</td>

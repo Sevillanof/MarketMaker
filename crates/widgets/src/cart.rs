@@ -443,7 +443,7 @@ pub fn CartNavButton() -> impl IntoView {
             >
                 <BagIcon class="h-6 w-6"/>
                 {move || (cart.count() > 0).then(|| view! {
-                    <span class="whitespace-nowrap">{format!("{} · {}", cart.count(), short_price(cart.total_cents()))}</span>
+                    <span class="whitespace-nowrap"><ui::Bump value=Signal::derive(move || cart.count().to_string())/>" · "{move || short_price(cart.total_cents())}</span>
                 })}
             </button>
             }
@@ -946,6 +946,7 @@ pub fn CartDrawer(#[prop(optional)] in_checkout: bool) -> impl IntoView {
         return ().into_any();
     };
     let dialog_ref = NodeRef::<leptos::html::Dialog>::new();
+    let rows = ui::smooth_list(move || cart.items(), |i| i.product.id.clone());
     Effect::new(move |_| {
         let Some(dialog) = dialog_ref.get() else {
             return;
@@ -1000,7 +1001,7 @@ pub fn CartDrawer(#[prop(optional)] in_checkout: bool) -> impl IntoView {
                     <ul class="mk-cd-list">
                         // Con clave: cambiar una cantidad no vuelve a dibujar la
                         // lista, así el foco se queda en el botón.
-                        <For each=move || cart.items() key=|i| i.product.id.clone() let:item>
+                        <For each=move || rows.get() key=|i| i.product.id.clone() let:item>
                             <CartRow item cart/>
                         </For>
                     </ul>
@@ -1082,7 +1083,7 @@ fn CartRow(item: CartItem, cart: Cart) -> impl IntoView {
     let remove = move || id.with_value(|id| cart.remove(id));
     let remove_label = format!("Quitar {name} del carrito");
     view! {
-        <li class="mk-cd-row">
+        <li class="mk-cd-row mk-row">
             <div class="mk-cd-thumb">
                 <Image src=product.image_url.clone() alt="" fit=product.fit(&product.image_url)/>
             </div>

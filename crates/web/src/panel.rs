@@ -540,7 +540,7 @@ fn SideNav(
                     <ui::Icon class="size-[18px]" name=icon/>
                     {label}
                     {(badge > 0).then(|| view! {
-                        <span class="badge badge-primary badge-sm ml-auto" aria-label=format!("{badge} para preparar")>{badge}</span>
+                        <span class="badge badge-primary badge-sm mk-bump ml-auto" aria-label=format!("{badge} para preparar")>{badge}</span>
                     })}
                 </a>
             </li>

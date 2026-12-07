@@ -271,9 +271,11 @@ fn Themes() -> impl IntoView {
     let current = Memo::new(move |_| theme.with(|t| THEMES.iter().take(n).position(|x| x == t)));
     let pick = move |i: usize| {
         if let Some(t) = THEMES.get(i) {
-            state.apply(|d| {
-                d.theme = (*t).to_string();
-                d.style.switch_theme(t, &mut d.typography);
+            ui::smoothly(move || {
+                state.apply(|d| {
+                    d.theme = (*t).to_string();
+                    d.style.switch_theme(t, &mut d.typography);
+                });
             });
         }
     };
@@ -315,7 +317,7 @@ fn Themes() -> impl IntoView {
     };
     let set_dark = move |dark: bool| {
         let native = theme.with_untracked(|t| theme_base(t).dark);
-        ui.edit_alt.set(dark != native);
+        ui::smoothly(move || ui.edit_alt.set(dark != native));
     };
     let rows: [(&'static str, &'static str); 4] = [
         ("base-100", "Fondo"),

@@ -131,7 +131,11 @@ pub(super) fn stock_pill(p: &Product) -> (&'static str, String) {
 }
 
 #[component]
-pub(super) fn ProductList(slug: String, data: StoreProducts, first_ficha: Option<String>) -> impl IntoView {
+pub(super) fn ProductList(
+    slug: String,
+    data: StoreProducts,
+    first_ficha: Option<String>,
+) -> impl IntoView {
     let first_ficha = first_ficha.map(|id| if id == "nuevo" { String::new() } else { id });
     let products = RwSignal::new(data.products);
     let order = RwSignal::new(data.category_order);
@@ -190,6 +194,7 @@ pub(super) fn ProductList(slug: String, data: StoreProducts, first_ficha: Option
                 .collect::<Vec<_>>()
         })
     });
+    let rows = ui::smooth_list(move || shown.get(), |p| p.id.clone());
 
     // Borrar, preguntando antes.
     let confirm = NodeRef::<leptos::html::Dialog>::new();
@@ -376,7 +381,7 @@ pub(super) fn ProductList(slug: String, data: StoreProducts, first_ficha: Option
                         </div>
                     </div>
                     <ul class="overflow-y-auto md:max-h-[calc(100dvh-10rem)]" aria-label="Productos">
-                        <For each=move || shown.get() key=|p| (p.id.clone(), p.name.clone(), p.price_cents, p.stock, p.in_stock, p.visible, p.image_url.clone(), p.category.clone()) let:p>
+                        <For each=move || rows.get() key=|p| (p.id.clone(), p.name.clone(), p.price_cents, p.stock, p.in_stock, p.visible, p.image_url.clone(), p.category.clone()) let:p>
                             {
                                 let id = p.id.clone();
                                 let id_sel = p.id.clone();
@@ -388,7 +393,7 @@ pub(super) fn ProductList(slug: String, data: StoreProducts, first_ficha: Option
                                 ].into_iter().flatten().collect::<Vec<_>>().join(" · ");
                                 let on = Memo::new(move |_| current.with(|c| c.as_deref() == Some(id_sel.as_str())));
                                 view! {
-                                    <li class="border-b border-base-200 last:border-0">
+                                    <li class="mk-row border-b border-base-200 last:border-0">
                                         <button type="button" class="mk-prow" class:mk-prow-on=move || on.get()
                                             aria-current=move || on.get().then_some("true")
                                             on:click=move |_| ctx.select(id.clone())>

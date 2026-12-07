@@ -603,6 +603,7 @@ fn TeamRow(
         .join(" · ");
     let email = p.email.clone();
     let email_confirm = p.email.clone();
+    let email_leaving = p.email.clone();
     let email_remove = p.email.clone();
     let email_role = p.email.clone();
     let email_invite = p.email.clone();
@@ -618,7 +619,9 @@ fn TeamRow(
     };
     let role = p.role.clone();
     view! {
-        <li class="flex flex-wrap gap-3 border-b border-base-300 py-3 last:border-b-0">
+        <li class="flex flex-wrap gap-3 border-b border-base-300 py-3 transition-opacity duration-200 last:border-b-0"
+            // Mientras el servidor la quita, la fila se va apagando.
+            class:opacity-40=move || remove.pending().get() && remove.input().with(|e| e.as_deref() == Some(email_leaving.as_str()))>
             <Avatar letter=initial size="size-10 text-sm" photo=p.avatar.clone()/>
             <div class="min-w-0 grow basis-48">
                 <div class="flex flex-wrap items-center gap-2">

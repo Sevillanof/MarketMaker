@@ -83,7 +83,7 @@ pub fn PanelContent(children: Children) -> impl IntoView {
     let path = use_location().pathname;
     let kind = Memo::new(move |_| late.get().then(|| panel_kind(&path.get())).flatten());
     view! {
-        <div class:hidden=move || kind.get().is_some()>{children()}</div>
+        <div class="mk-panel-in" class:hidden=move || kind.get().is_some()>{children()}</div>
         {move || kind.get().map(|kind| view! {
             <div class="flex w-full max-w-[1440px] flex-col gap-5 px-8 py-8 max-sm:px-4 max-sm:py-5">
                 <ui::PanelSkeleton kind/>

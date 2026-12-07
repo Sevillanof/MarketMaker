@@ -97,8 +97,8 @@ pub(crate) fn Inspector(products: StoredValue<Vec<Product>>) -> impl IntoView {
             // Páginas y Bloques: el mapa y, con un bloque en "Ajustes avanzados",
             // sus secciones. El mapa queda armado aunque se vean los avanzados:
             // así no pierde las páginas desplegadas ni el lugar donde estabas.
-            <div class="min-h-0 flex-1 overflow-y-auto p-4 pb-24" class:hidden=move || !on_tool(&[Tool::Pages, Tool::Blocks])>
-                <div class:hidden=move || state.in_modal() || detail()>
+            <div class="mk-panel-in min-h-0 flex-1 overflow-y-auto p-4 pb-24" class:hidden=move || !on_tool(&[Tool::Pages, Tool::Blocks])>
+                <div class="mk-panel-in" class:hidden=move || state.in_modal() || detail()>
                     <PageMap products/>
                 </div>
                 {move || match current.get() {
