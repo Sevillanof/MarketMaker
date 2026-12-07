@@ -175,8 +175,13 @@ pub fn WelcomeTour(section: Signal<Section>) -> impl IntoView {
             }
         }
     };
-    let _ = window_event_listener(leptos::ev::resize, move |_| follow());
-    let _ = window_event_listener(leptos::ev::scroll, move |_| follow());
+    let resized = window_event_listener(leptos::ev::resize, move |_| follow());
+    let scrolled = window_event_listener(leptos::ev::scroll, move |_| follow());
+    // Sin esto seguían escuchando al salir del panel y la app se caía.
+    on_cleanup(move || {
+        resized.remove();
+        scrolled.remove();
+    });
 
     view! {
         {move || step.get().map(|i| {

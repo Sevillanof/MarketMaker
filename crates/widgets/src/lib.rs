@@ -241,11 +241,15 @@ pub fn ProductDialog(
         }
     });
 
+    // El contenido se queda mientras la ventana sale.
+    let held = ui::lingering(move || product.get());
+    let shown = Memo::new(move |_| held.get().map(|(p, _)| p));
+
     view! {
         <dialog
             node_ref=dialog_ref
             class=format!("modal mk-dialog {open_class}")
-            aria-label=move || product.get().map(|p| p.name).unwrap_or_default()
+            aria-label=move || shown.get().map(|p| p.name).unwrap_or_default()
             on:close=move |_| open.set(None)
         >
             <div class="modal-box mk-dialog-box" node_ref=box_ref>
@@ -260,7 +264,7 @@ pub fn ProductDialog(
                         </button>
                     </form>
                 </header>
-                {move || product.get().map(|p| {
+                {move || shown.get().map(|p| {
                     // Color y talle elegidos, compartidos por la foto y el botón.
                     provide_context(product_page::VariantPick::new());
                     let ctx = RenderCtx {

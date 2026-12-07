@@ -602,11 +602,11 @@ fn Column(ctx: BoardCtx, column: OrderColumn, tab: RwSignal<OrderColumn>) -> imp
             }>
             <h2 id=heading class="flex items-center justify-between px-1 font-semibold max-sm:sr-only">
                 {column.title()}
-                <span class="badge badge-ghost badge-sm">{move || mine.with(Vec::len)}</span>
+                <span class="badge badge-ghost badge-sm"><ui::Bump value=Signal::derive(move || mine.with(Vec::len).to_string())/></span>
             </h2>
             <ul class="flex flex-col gap-2">
                 <For each=move || mine.get() key=|o| (o.id.clone(), o.status) let:o>
-                    <li><OrderCard ctx order=o/></li>
+                    <li class="mk-row"><OrderCard ctx order=o/></li>
                 </For>
             </ul>
             {move || mine.with(Vec::is_empty).then(|| view! {
@@ -746,6 +746,9 @@ fn OrderDrawer(ctx: BoardCtx) -> impl IntoView {
         ctx.open.track();
         confirm_cancel.set(false);
     });
+    // El detalle se queda mientras el cajón sale.
+    let held = ui::lingering(move || order.get());
+    let shown = Memo::new(move |_| held.get().map(|(o, _)| o));
     view! {
         <dialog node_ref=dialog class="mk-cart" aria-labelledby="order-title"
             on:close=move |_| ctx.open.set(None)
@@ -756,7 +759,7 @@ fn OrderDrawer(ctx: BoardCtx) -> impl IntoView {
                     ctx.open.set(None);
                 }
             }>
-            {move || order.get().map(|o| view! { <OrderDetail ctx order=o confirm_cancel/> })}
+            {move || shown.get().map(|o| view! { <OrderDetail ctx order=o confirm_cancel/> })}
         </dialog>
     }
 }
