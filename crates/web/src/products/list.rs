@@ -170,6 +170,23 @@ pub(super) fn ProductList(
 
     let summary = move || {
         products.with(|ps| {
+            let examples = ps.iter().filter(|p| p.example).count();
+            if examples > 0 {
+                // Los de ejemplo no los ve nadie: se cuentan aparte.
+                let own = ps.len() - examples;
+                let hidden = ps.iter().filter(|p| !p.example && !p.visible).count();
+                let mut out = format!(
+                    "{own} {} · {examples} de ejemplo",
+                    if own == 1 { "tuyo" } else { "tuyos" }
+                );
+                if hidden > 0 {
+                    out.push_str(&format!(
+                        " · {hidden} {}",
+                        if hidden == 1 { "oculto" } else { "ocultos" }
+                    ));
+                }
+                return out;
+            }
             let visible = ps.iter().filter(|p| p.visible).count();
             match ps.len() {
                 1 => format!(

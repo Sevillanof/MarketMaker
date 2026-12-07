@@ -296,19 +296,40 @@ pub fn ImportDialog(
                 .collect::<Vec<_>>()
         })
     });
-    let first_problem = Memo::new(move |_| {
-        on_page.with(|v| {
-            v.iter().find_map(|id| {
-                problem_of(rows, *id).map(|p| {
-                    let name = field(rows, *id, |r| r.name.clone());
-                    let name = if name.trim().is_empty() {
-                        "Sin nombre".to_string()
-                    } else {
-                        name
-                    };
-                    format!("{name}: {p}")
+    // Qué falla en cada fila de esta página, con el número de fila de la planilla.
+    let problems = Memo::new(move |_| {
+        let ids = on_page.get();
+        rows.with(|rs| {
+            ids.iter()
+                .filter_map(|id| {
+                    let pos = rs.iter().position(|r| r.id == *id)?;
+                    let p = rs[pos].problem()?;
+                    Some(format!("Fila {}: {p}", pos + 1))
                 })
-            })
+                .collect::<Vec<_>>()
+        })
+    });
+    // Nombres repetidos: no impiden importar, pero conviene avisar.
+    let repeated = Memo::new(move |_| {
+        rows.with(|rs| {
+            let mut seen: Vec<(String, usize)> = Vec::new();
+            let mut out = Vec::new();
+            for (i, r) in rs.iter().enumerate() {
+                let name = r.name.trim().to_lowercase();
+                if name.is_empty() {
+                    continue;
+                }
+                match seen.iter().find(|(n, _)| *n == name) {
+                    Some((_, first)) => out.push(format!(
+                        "Fila {}: el nombre «{}» se repite (ya está en la fila {}).",
+                        i + 1,
+                        r.name.trim(),
+                        first + 1
+                    )),
+                    None => seen.push((name, i)),
+                }
+            }
+            out
         })
     });
 
@@ -450,6 +471,7 @@ pub fn ImportDialog(
                                 {stat("listo", "listos", n_ready, Show::Ready, "")}
                                 {stat("sin foto", "sin foto", n_nophoto, Show::NoPhoto, "text-warning")}
                                 {stat("para revisar", "para revisar", n_review, Show::Review, "text-error")}
+                                <button type="button" class="btn btn-ghost btn-sm ml-auto" on:click=discard>"Elegir otra planilla"</button>
                             </div>
                             <div class="min-h-0 grow overflow-auto">
                                 <table class="mk-imp-table">
@@ -536,7 +558,14 @@ pub fn ImportDialog(
                                     <p class="p-8 text-center text-sm text-base-content/70">"Ninguna fila coincide."</p>
                                 })}
                             </div>
-                            <p role="alert" class="px-6 py-2 text-sm text-error empty:hidden">{move || first_problem.get()}</p>
+                            <div class="px-6 py-2 text-sm empty:hidden">
+                                <ul role="alert" class="text-error empty:hidden">
+                                    {move || problems.get().into_iter().map(|t| view! { <li>{t}</li> }).collect_view()}
+                                </ul>
+                                <ul class="text-amber-700 empty:hidden">
+                                    {move || repeated.get().into_iter().take(5).map(|t| view! { <li>{t}</li> }).collect_view()}
+                                </ul>
+                            </div>
                         }.into_any()
                     } else if let Some(d) = draft.get() {
                         view! {

@@ -513,7 +513,9 @@ pub fn tidy_product(p: &mut Product) -> Vec<String> {
             "El nombre puede tener hasta {PRODUCT_NAME_MAX} letras."
         ));
     }
-    if !(0..=PRICE_MAX_CENTS).contains(&p.price_cents) {
+    if p.price_cents > PRICE_MAX_CENTS {
+        errors.push("El precio es demasiado alto. Revisá que no sobren ceros.".to_string());
+    } else if p.price_cents < 0 {
         errors.push("Revisá el precio: tiene que ser un número de pesos.".to_string());
     } else if p.price_cents == 0 && !p.free {
         errors.push(

@@ -283,9 +283,15 @@ impl BoardCtx {
 
 #[component]
 fn Board(slug: String, orders: Vec<Order>) -> impl IntoView {
+    // Desde la campana: `?pedido=1004` abre ese pedido y su columna.
+    let wanted = leptos_router::hooks::use_query_map()
+        .with_untracked(|q| q.get("pedido"))
+        .and_then(|v| v.parse::<i32>().ok())
+        .and_then(|n| orders.iter().find(|o| o.number == n))
+        .map(|o| (o.id.clone(), OrderColumn::of(o.status)));
     let ctx = BoardCtx {
         orders: RwSignal::new(orders),
-        open: RwSignal::new(None),
+        open: RwSignal::new(wanted.as_ref().map(|(id, _)| id.clone())),
         dragging: RwSignal::new(None),
         problem: RwSignal::new(None),
         slug: StoredValue::new(slug.clone()),
@@ -297,7 +303,11 @@ fn Board(slug: String, orders: Vec<Order>) -> impl IntoView {
     let show_cancelled = RwSignal::new(false);
     // Teléfono: se ve una columna por vez, elegida arriba (por defecto, lo que
     // hay que preparar).
-    let tab = RwSignal::new(OrderColumn::ToPrepare);
+    let tab = RwSignal::new(
+        wanted
+            .and_then(|(_, c)| c)
+            .unwrap_or(OrderColumn::ToPrepare),
+    );
     let cancelled = Memo::new(move |_| {
         ctx.orders.with(|os| {
             os.iter()

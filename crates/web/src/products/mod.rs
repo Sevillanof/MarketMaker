@@ -47,7 +47,7 @@ pub(crate) mod server {
         {
             Some(role) if domain::role_rank(&role) >= domain::role_rank(min) => Ok(Some(tenant)),
             Some(_) => Err(ServerFnError::new(
-                "Tu rol en esta tienda no alcanza para hacer esto.",
+                "Esta parte es solo para quien administra la tienda. Si la necesitás, pedile acceso a esa persona.",
             )),
             None => Err(ServerFnError::new("Tu cuenta no puede editar esta tienda.")),
         }

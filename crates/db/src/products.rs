@@ -447,3 +447,23 @@ pub async fn set_category_order(pool: &PgPool, tenant: Uuid, order: &[String]) -
         .await?;
     Ok(())
 }
+
+/// Los productos tuyos (no de ejemplo) que se quedaron sin stock, el último
+/// cambio primero: id, nombre y cuándo, en milisegundos desde 1970.
+pub async fn out_of_stock_list(
+    pool: &PgPool,
+    tenant: Uuid,
+    limit: i64,
+) -> sqlx::Result<Vec<(Uuid, String, f64)>> {
+    sqlx::query_as(
+        "SELECT id, name, (extract(epoch FROM updated_at) * 1000)::float8
+         FROM products
+         WHERE tenant_id = $1 AND visible AND NOT example
+           AND (NOT in_stock OR stock = 0)
+         ORDER BY updated_at DESC LIMIT $2",
+    )
+    .bind(tenant)
+    .bind(limit)
+    .fetch_all(pool)
+    .await
+}
