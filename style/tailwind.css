@@ -4278,6 +4278,8 @@ html[data-mk-list] .mk-row {
      daisyUI ya anima `collapse` y `dropdown`. */
   details:not(.collapse, .dropdown)::details-content {
     block-size: 0;
+    /* En un `details` en columna flex, sin esto no baja de su contenido. */
+    min-block-size: 0;
     overflow: clip;
     transition:
       block-size var(--mk-base) var(--mk-ease),
