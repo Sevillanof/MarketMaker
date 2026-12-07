@@ -46,6 +46,19 @@ pub async fn save_coupon(slug: String, form: CouponForm) -> Result<CouponSaved, 
             coupons: Vec::new(),
         })
     };
+    // Un cupón nuevo no puede vencer en el pasado (uno viejo que ya venció
+    // sí se puede seguir editando sin tocar la fecha).
+    let today = db::coupons::today(&pool).await.map_err(internal)?;
+    if !coupon.expires.is_empty() && coupon.expires.as_str() < today.as_str() {
+        let unchanged = db::coupons::list(&pool, tenant.id)
+            .await
+            .map_err(internal)?
+            .iter()
+            .any(|c| c.id == coupon.id && c.expires == coupon.expires);
+        if !unchanged {
+            return problem("expires", "Elegí una fecha de hoy en adelante.");
+        }
+    }
     // Una tienda no necesita miles de cupones.
     if coupon.id.is_empty()
         && db::coupons::list(&pool, tenant.id)

@@ -884,3 +884,26 @@ pub async fn shipments_waiting(pool: &PgPool) -> sqlx::Result<Vec<(Uuid, Uuid)>>
     .fetch_all(pool)
     .await
 }
+
+/// Lo que pasó con los pedidos en los últimos 14 días, para la campana:
+/// número, estado ("paid" o de espera), nombre, total y cuándo, en
+/// milisegundos desde 1970. Los pagados cuentan desde el pago.
+pub async fn feed(
+    pool: &PgPool,
+    tenant: Uuid,
+    limit: i64,
+) -> sqlx::Result<Vec<(i32, String, String, i64, f64)>> {
+    sqlx::query_as(
+        "SELECT number, status, customer_name, total_cents,
+                (extract(epoch FROM COALESCE(paid_at, created_at)) * 1000)::float8
+         FROM orders
+         WHERE tenant_id = $1 AND number IS NOT NULL
+           AND status IN ('new', 'pending_payment', 'paid')
+           AND COALESCE(paid_at, created_at) >= now() - interval '14 days'
+         ORDER BY COALESCE(paid_at, created_at) DESC LIMIT $2",
+    )
+    .bind(tenant)
+    .bind(limit)
+    .fetch_all(pool)
+    .await
+}

@@ -197,6 +197,71 @@ pub async fn load_store_overview(slug: String) -> Result<Option<StoreOverview>, 
     }))
 }
 
+/// Lo que pasó en la tienda `slug`, para la campana: pedidos nuevos, pagos y
+/// productos sin stock, lo más nuevo primero. Un editor solo ve el stock.
+#[server]
+pub async fn store_feed(slug: String) -> Result<Vec<domain::FeedEvent>, ServerFnError> {
+    use crate::server::{internal, pool};
+    use domain::{FeedEvent, FeedKind};
+    let Some(tenant) = crate::products::server::owned_store_min(&slug, "editor").await? else {
+        return Ok(Vec::new());
+    };
+    let pool = pool()?;
+    let can_sell = match crate::auth::current_user().await? {
+        Some(u) => db::auth::role_in(&pool, tenant.id, u.id)
+            .await
+            .map_err(internal)?
+            .is_some_and(|r| domain::role_rank(&r) >= domain::role_rank("admin")),
+        None => false,
+    };
+    let mut events = Vec::new();
+    if can_sell {
+        for (number, status, who, total, at_ms) in db::orders::feed(&pool, tenant.id, 15)
+            .await
+            .map_err(internal)?
+        {
+            let paid = status == "paid";
+            let who = if who.trim().is_empty() {
+                "Comprador".to_string()
+            } else {
+                who
+            };
+            events.push(FeedEvent {
+                key: format!("{}-{number}", if paid { "paid" } else { "order" }),
+                kind: if paid { FeedKind::Paid } else { FeedKind::NewOrder },
+                title: if paid {
+                    format!("Pago recibido · Pedido #{number}")
+                } else {
+                    format!("Pedido nuevo #{number}")
+                },
+                body: if paid {
+                    format!("{who} · {}", ui::format_price(total))
+                } else {
+                    format!("{who} · {} · espera el pago", ui::format_price(total))
+                },
+                at_ms,
+                href: domain::order_link(&tenant.slug, number),
+            });
+        }
+    }
+    for (id, name, at_ms) in db::products::out_of_stock_list(&pool, tenant.id, 10)
+        .await
+        .map_err(internal)?
+    {
+        events.push(FeedEvent {
+            key: format!("stock-{id}"),
+            kind: FeedKind::OutOfStock,
+            title: "Se agotó un producto".to_string(),
+            body: name,
+            at_ms,
+            href: domain::product_link(&tenant.slug, &id.to_string()),
+        });
+    }
+    events.sort_by(|a, b| b.at_ms.total_cmp(&a.at_ms));
+    events.truncate(20);
+    Ok(events)
+}
+
 /// Borra los productos de ejemplo que trajo la tienda nueva.
 #[server]
 pub async fn delete_examples(slug: String) -> Result<(), ServerFnError> {
@@ -357,6 +422,27 @@ fn Shell(slug: Signal<String>, section: Signal<Section>, children: Children) -> 
     let notifier = ui::use_notifier();
     notifier.set_in_panel(true);
     on_cleanup(move || notifier.set_in_panel(false));
+    // La campana: lo que pasó en la tienda (pedidos, pagos, stock). Se vuelve a
+    // pedir al cambiar de pantalla y cada minuto, solo en el navegador.
+    let feed_tick = RwSignal::new(0_u32);
+    let feed = LocalResource::new(move || {
+        let s = slug.get();
+        _ = (feed_tick.get(), location.pathname.get());
+        async move { store_feed(s).await }
+    });
+    Effect::new(move |_| {
+        if let Some(Ok(events)) = feed.get() {
+            notifier.set_feed(&slug.get_untracked(), events);
+        }
+    });
+    Effect::new(move |_| {
+        if let Ok(h) = set_interval_with_handle(
+            move || feed_tick.update(|t| *t = t.wrapping_add(1)),
+            std::time::Duration::from_secs(60),
+        ) {
+            on_cleanup(move || h.clear());
+        }
+    });
     // Los "Ver cómo" de los Primeros pasos abren la Ayuda en su película.
     provide_context(crate::help::HelpRequest(RwSignal::new(None)));
     // Se vuelve a pedir en cada cambio de página para refrescar el número de
@@ -938,7 +1024,7 @@ fn Overview(o: StoreOverview) -> impl IntoView {
             None,
         ),
         (
-            o.publish != PublishState::Never,
+            o.publish == PublishState::Published,
             "Publicá tu tienda",
             match o.publish {
                 PublishState::Changes => "Tenés cambios guardados sin publicar.".to_string(),

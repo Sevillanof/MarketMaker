@@ -2258,6 +2258,11 @@ dialog.mk-cart::backdrop {
     color: var(--color-base-content);
     box-shadow: none;
   }
+  /* En el panel la barra de arriba ya tiene la campana a la derecha: la ayuda
+     va justo a su izquierda, sin taparla. */
+  body:has(.mk-panel-menu) .mk-help.mk-help {
+    right: 3.75rem;
+  }
   /* En el panel el botón de reportar baja a la esquina: más arriba tapaba cifras. */
   body:has(.mk-panel-menu) #mkbug-fab { bottom: max(16px, env(safe-area-inset-bottom)); }
   /* Toques de al menos 44 px en el menú del panel. */

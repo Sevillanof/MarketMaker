@@ -171,6 +171,8 @@ fn Payments(slug: String, info: PaymentsInfo) -> impl IntoView {
     let installments = RwSignal::new(o.installments);
     let discount = RwSignal::new(o.transfer_discount);
     let saving = RwSignal::new(Saving::Idle);
+    // Lo último que se guardó, ¿quedó completo? (Transferencia sin alias no se activa.)
+    let last_complete = RwSignal::new(true);
     let alias_problem = RwSignal::new(None::<String>);
     let discount_note = RwSignal::new(None::<String>);
     let save_problem = RwSignal::new(None::<String>);
@@ -222,6 +224,7 @@ fn Payments(slug: String, info: PaymentsInfo) -> impl IntoView {
             alias_problem.set(None);
         }
         saving.set(Saving::Busy);
+        last_complete.set(complete);
         save.dispatch(options);
         complete
     };
@@ -240,7 +243,8 @@ fn Payments(slug: String, info: PaymentsInfo) -> impl IntoView {
             <span role="status" class="text-sm font-semibold text-success">
                 {move || match saving.get() {
                     Saving::Busy => view! { <span class="text-base-content/60">"Guardando…"</span> }.into_any(),
-                    Saving::Done => view! { <span>"✓ Guardado"</span> }.into_any(),
+                    Saving::Done if last_complete.get() => view! { <span>"✓ Guardado"</span> }.into_any(),
+                    Saving::Done => view! { <span class="text-amber-700">"Falta el alias para activar la transferencia"</span> }.into_any(),
                     Saving::Idle => ().into_any(),
                 }}
             </span>

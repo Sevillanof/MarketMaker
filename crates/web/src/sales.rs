@@ -442,6 +442,9 @@ fn DeliveryForm(slug: String, d: DeliverySettings) -> impl IntoView {
                         <span><span class="block font-semibold">"Retiro en el local"</span>
                         <span class="block text-sm text-base-content/70">"El comprador pasa a buscar su pedido, sin costo."</span></span>
                     </label>
+                    {move || (!pickup.get() && address.with(|a| a.trim().is_empty())).then(|| view! {
+                        <p class="mt-2 text-sm text-amber-700">"Cargá la dirección para poder activar el retiro."</p>
+                    })}
                     {move || (true).then(|| view! {
                         <div class="mt-3 grid gap-x-4 sm:grid-cols-2">
                             <fieldset class="fieldset">

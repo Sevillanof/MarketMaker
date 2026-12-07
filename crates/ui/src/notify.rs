@@ -120,6 +120,12 @@ pub struct Notifier {
     /// Estamos dentro del panel (con menú al costado): los avisos se corren
     /// para no tapar el menú.
     panel: RwSignal<bool>,
+    /// Lo que pasó en la tienda (pedidos, pagos, stock), de la tienda abierta.
+    feed: RwSignal<Vec<domain::FeedEvent>>,
+    /// Hasta cuándo se vio la lista de `feed` (milisegundos desde 1970).
+    seen: RwSignal<f64>,
+    /// De qué tienda es `feed`.
+    feed_slug: RwSignal<String>,
 }
 
 impl Notifier {
@@ -134,7 +140,25 @@ impl Notifier {
             polite: RwSignal::new(String::new()),
             assertive: RwSignal::new(String::new()),
             panel: RwSignal::new(false),
+            feed: RwSignal::new(Vec::new()),
+            seen: RwSignal::new(0.0),
+            feed_slug: RwSignal::new(String::new()),
         }
+    }
+
+    /// Pone lo que pasó en la tienda `slug`. La primera vez que se ve una
+    /// tienda en este navegador no se marca nada como sin leer.
+    pub fn set_feed(&self, slug: &str, events: Vec<domain::FeedEvent>) {
+        if self.feed_slug.get_untracked() != slug {
+            self.feed_slug.set(slug.to_string());
+            let saved = load_seen(slug);
+            self.seen.set(saved.unwrap_or_else(|| {
+                let now = now_ms();
+                save_seen(slug, now);
+                now
+            }));
+        }
+        self.feed.set(events);
     }
 
     /// Algo salió bien: «Producto guardado».
@@ -164,6 +188,9 @@ impl Notifier {
         let id = self.next.get_value();
         self.next.set_value(id + 1);
         let long = kind == NoticeKind::Error || action.is_some();
+        // La campana guarda solo lo que falló: lo que salió bien ya se vio en
+        // el aviso y no hace falta repasarlo.
+        if kind == NoticeKind::Error {
         self.records.update(|list| {
             list.insert(
                 0,
@@ -180,6 +207,7 @@ impl Notifier {
             list.truncate(MAX_RECORDS);
         });
         save_records(&self.records.get_untracked());
+        }
         let said = if body.is_empty() {
             title.clone()
         } else {
@@ -261,10 +289,22 @@ impl Notifier {
     }
 
     fn unread(&self) -> usize {
-        self.records.with(|l| l.iter().filter(|r| r.unread).count())
+        let seen = self.seen.get();
+        let feed = self.feed.with(|l| l.iter().filter(|e| e.at_ms > seen).count());
+        let errors = self
+            .records
+            .with(|l| l.iter().filter(|r| r.unread && r.kind == NoticeKind::Error).count());
+        feed + errors
     }
 
     fn mark_all_read(&self) {
+        let newest = self
+            .feed
+            .with_untracked(|l| l.iter().map(|e| e.at_ms).fold(0.0_f64, f64::max));
+        if newest > self.seen.get_untracked() {
+            self.seen.set(newest);
+            save_seen(&self.feed_slug.get_untracked(), newest);
+        }
         let any = self.records.with_untracked(|l| l.iter().any(|r| r.unread));
         if any {
             self.records
@@ -273,10 +313,6 @@ impl Notifier {
         }
     }
 
-    fn clear(&self) {
-        self.records.set(Vec::new());
-        save_records(&[]);
-    }
 }
 
 /// Crea el [`Notifier`] de la app. Se llama una sola vez, en `App`.
@@ -326,6 +362,32 @@ fn load_records() -> Vec<Record> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     Vec::new()
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn seen_key(slug: &str) -> String {
+    format!("mk-feed-seen:{slug}")
+}
+
+fn load_seen(_slug: &str) -> Option<f64> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        leptos::prelude::window()
+            .local_storage()
+            .ok()
+            .flatten()
+            .and_then(|s| s.get_item(&seen_key(_slug)).ok().flatten())
+            .and_then(|v| v.parse::<f64>().ok())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    None
+}
+
+fn save_seen(_slug: &str, _at: f64) {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(s) = leptos::prelude::window().local_storage().ok().flatten() {
+        _ = s.set_item(&seen_key(_slug), &_at.to_string());
+    }
 }
 
 fn save_records(_records: &[Record]) {
@@ -511,6 +573,18 @@ pub fn NoticeHost() -> impl IntoView {
 // ---------------------------------------------------------------------------
 // La campana.
 
+/// Una fila de la campana.
+#[derive(Clone)]
+struct BellRow {
+    icon: &'static str,
+    tone: &'static str,
+    title: String,
+    body: String,
+    at: f64,
+    unread: bool,
+    href: Option<String>,
+}
+
 /// Campana con la lista de los últimos avisos. `id` identifica la lista (si
 /// hay dos campanas en pantalla, cada una con el suyo).
 #[component]
@@ -571,29 +645,77 @@ pub fn NoticeBell(
         }
     };
 
-    let group_rows = move |g: u8| {
-        n.records.with(|l| {
+    // Lo que pasó en la tienda y lo que falló, mezclado, lo más nuevo primero.
+    let rows = move || {
+        let seen = n.seen.get();
+        let mut out: Vec<BellRow> = n.feed.with(|l| {
             l.iter()
-                .filter(|r| group_of(r.at) == g)
-                .cloned()
-                .collect::<Vec<_>>()
-        })
+                .map(|e| BellRow {
+                    icon: match e.kind {
+                        domain::FeedKind::NewOrder => "box",
+                        domain::FeedKind::Paid => "card",
+                        domain::FeedKind::OutOfStock => "alert-circle",
+                    },
+                    tone: match e.kind {
+                        domain::FeedKind::Paid => "text-success",
+                        domain::FeedKind::OutOfStock => "text-error",
+                        domain::FeedKind::NewOrder => "text-primary",
+                    },
+                    title: e.title.clone(),
+                    body: e.body.clone(),
+                    at: e.at_ms,
+                    unread: e.at_ms > seen,
+                    href: Some(e.href.clone()),
+                })
+                .collect()
+        });
+        n.records.with(|l| {
+            out.extend(l.iter().filter(|r| r.kind == NoticeKind::Error).map(|r| BellRow {
+                icon: r.kind.icon(),
+                tone: r.kind.tone(),
+                title: r.title.clone(),
+                body: r.body.clone(),
+                at: r.at,
+                unread: r.unread,
+                href: None,
+            }));
+        });
+        out.sort_by(|a, b| b.at.total_cmp(&a.at));
+        out
     };
     let section = move |g: u8, title: &'static str| {
-        let rows = group_rows(g);
-        (!rows.is_empty()).then(|| {
+        let list: Vec<BellRow> = rows().into_iter().filter(|r| group_of(r.at) == g).collect();
+        (!list.is_empty()).then(|| {
             view! {
                 <li class="px-4 pt-3 pb-1 text-[0.7rem] font-semibold tracking-wider text-base-content/60">{title}</li>
-                {rows.into_iter().map(|r| view! {
-                    <li class="relative flex items-start gap-3 border-t border-base-200 px-4 py-2.5 first-of-type:border-t-0">
+                {list.into_iter().map(|r| {
+                    let inner = view! {
                         {r.unread.then(|| view! { <span class="absolute top-4 left-1.5 size-1.5 rounded-full bg-primary" aria-label="Sin leer"></span> })}
-                        <Icon name=r.kind.icon() class=format!("mt-0.5 size-4 shrink-0 {}", r.kind.tone())/>
+                        <Icon name=r.icon class=format!("mt-0.5 size-4 shrink-0 {}", r.tone)/>
                         <div class="min-w-0 grow">
-                            <p class="text-sm font-semibold">{r.title}</p>
-                            {(!r.body.is_empty()).then(|| view! { <p class="text-xs text-base-content/70">{r.body}</p> })}
+                            <p class="text-sm font-semibold">{r.title.clone()}</p>
+                            {(!r.body.is_empty()).then(|| view! { <p class="text-xs text-base-content/70">{r.body.clone()}</p> })}
                         </div>
                         <span class="shrink-0 text-xs text-base-content/60">{ago(r.at)}</span>
-                    </li>
+                    };
+                    match r.href.clone() {
+                        // Tocarlo lleva a lo que avisa y cierra la lista.
+                        Some(href) => view! {
+                            <li class="relative border-t border-base-200 first-of-type:border-t-0">
+                                <a href=href class="flex items-start gap-3 px-4 py-2.5 hover:bg-base-200 focus-visible:bg-base-200"
+                                    on:click=move |_| {
+                                        if let Some(p) = panel.get_untracked() {
+                                            call_method(p.as_ref(), "hidePopover");
+                                        }
+                                    }>
+                                    {inner}
+                                </a>
+                            </li>
+                        }.into_any(),
+                        None => view! {
+                            <li class="relative flex items-start gap-3 border-t border-base-200 px-4 py-2.5 first-of-type:border-t-0">{inner}</li>
+                        }.into_any(),
+                    }
                 }).collect_view()}
             }
         })
@@ -618,16 +740,13 @@ pub fn NoticeBell(
                 </button>
             </div>
             {move || mounted.get().then(|| view! {
-                <Show when=move || n.records.with(|l| !l.is_empty())
-                    fallback=|| view! { <p class="px-4 py-8 text-center text-sm text-base-content/60">"Todavía no hay notificaciones."</p> }>
+                <Show when=move || !rows().is_empty()
+                    fallback=|| view! { <p class="px-4 py-8 text-center text-sm text-base-content/60">"Todavía no hay novedades. Acá vas a ver pedidos, pagos y productos sin stock."</p> }>
                     <ul>
                         {move || section(0, "HOY")}
                         {move || section(1, "AYER")}
                         {move || section(2, "ANTERIORES")}
                     </ul>
-                    <div class="border-t border-base-300 px-4 py-2.5 text-center">
-                        <button type="button" class="link text-xs text-base-content/70" on:click=move |_| n.clear()>"Borrar historial"</button>
-                    </div>
                 </Show>
             })}
         </div>
