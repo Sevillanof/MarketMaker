@@ -337,7 +337,7 @@ fn Coupons(slug: String, info: CouponsInfo) -> impl IntoView {
                                     let edit_c = c.clone();
                                     let label = format!("Activar el cupón {}", c.code);
                                     view! {
-                                        <tr class="align-middle">
+                                        <tr class="mk-row align-middle">
                                             <th scope="row" class="font-normal"><span class="rounded-md bg-primary/10 px-2 py-1 font-mono font-bold tracking-wide text-primary">{c.code.clone()}</span></th>
                                             <td class="font-semibold">{c.value_text()}</td>
                                             <td class="text-sm text-base-content/75">{condition_text(&c, &today.get_value())}</td>

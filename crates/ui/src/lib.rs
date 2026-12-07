@@ -4,6 +4,8 @@
 
 use leptos::prelude::*;
 
+mod motion;
+pub use motion::{delayed, fade_colors, lingering, Bump, SKELETON_AFTER};
 mod notify;
 pub use notify::{
     provide_notifier, use_notifier, NoticeAction, NoticeBell, NoticeHost, NoticeKind, Notifier,
@@ -472,8 +474,8 @@ pub fn PanelSkeleton(kind: PanelSkeletonKind) -> impl IntoView {
                 <Skeleton class="h-10 w-40 max-sm:hidden"/>
             </div>
             // La lista (buscador, filtros y filas con foto, precio y stock) y,
-            // en compu, el panel rápido a la derecha.
-            <div class="grid items-start gap-4 md:grid-cols-[320px_1fr] lg:grid-cols-[400px_1fr]">
+            // en pantallas anchas, el panel rápido a la derecha.
+            <div class="grid items-start gap-4 min-[1360px]:grid-cols-[400px_minmax(0,1fr)]">
                 <div class="card overflow-hidden bg-base-100 shadow-sm">
                     <div class="flex flex-col gap-2 border-b border-base-200 p-3">
                         <Skeleton class="h-10 w-full max-sm:h-12"/>
@@ -487,7 +489,7 @@ pub fn PanelSkeleton(kind: PanelSkeletonKind) -> impl IntoView {
                         </div>
                     }).collect_view()}
                 </div>
-                <div class="card bg-base-100 shadow-sm max-md:hidden">
+                <div class="card bg-base-100 shadow-sm max-[1359px]:hidden">
                     <div class="card-body gap-4 p-5">
                         <div class="flex items-center gap-2">{sk_line("w-14")}<Skeleton class="ml-auto h-8 w-24"/><Skeleton class="h-8 w-24"/></div>
                         <div class="grid gap-5 lg:grid-cols-[minmax(0,15rem)_1fr]">

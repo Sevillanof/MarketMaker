@@ -63,7 +63,7 @@ pub(crate) fn StoreDrawer() -> impl IntoView {
     let state = expect_context::<EditorState>();
     view! {
         <aside
-            class="flex min-h-0 w-full flex-1 flex-col bg-base-100"
+            class="mk-panel-in flex min-h-0 w-full flex-1 flex-col bg-base-100"
             aria-labelledby="mk-drawer-title"
             on:keydown=move |ev| {
                 if ev.key() == "Escape" {
