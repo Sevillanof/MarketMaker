@@ -361,7 +361,10 @@ pub async fn stores_for_user(pool: &PgPool, user_id: Uuid) -> sqlx::Result<Vec<S
 
 /// La dirección ya la usa otra tienda.
 pub async fn slug_taken(pool: &PgPool, slug: &str) -> sqlx::Result<bool> {
-    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM tenants WHERE slug = $1)")
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM tenants WHERE slug = $1)
+             OR EXISTS (SELECT 1 FROM reserved_slugs WHERE slug = $1 AND until > now())",
+    )
         .bind(slug)
         .fetch_one(pool)
         .await
@@ -380,6 +383,19 @@ pub async fn create_store(
     doc: &serde_json::Value,
 ) -> sqlx::Result<bool> {
     let mut tx = pool.begin().await?;
+    // Una dirección reservada (de una tienda borrada o renombrada hace poco)
+    // solo la puede volver a usar quien la tenía.
+    let reserved: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM reserved_slugs
+                        WHERE slug = $1 AND until > now() AND owner_id IS DISTINCT FROM $2)",
+    )
+    .bind(slug)
+    .bind(owner)
+    .fetch_one(&mut *tx)
+    .await?;
+    if reserved {
+        return Ok(false);
+    }
     let tenant: Option<Uuid> = sqlx::query_scalar(
         "INSERT INTO tenants (slug, name, created_by, pay_coordinate) VALUES ($1, $2, $3, false)
          ON CONFLICT (slug) DO NOTHING
@@ -393,6 +409,10 @@ pub async fn create_store(
     let Some(tenant) = tenant else {
         return Ok(false);
     };
+    sqlx::query("DELETE FROM reserved_slugs WHERE slug = $1")
+        .bind(slug)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("INSERT INTO memberships (tenant_id, user_id, role) VALUES ($1, $2, 'owner')")
         .bind(tenant)
         .bind(owner)
@@ -931,18 +951,59 @@ pub async fn set_store_paused(pool: &PgPool, tenant: Uuid, paused: bool) -> sqlx
     Ok(())
 }
 
-/// Cambia la dirección de la tienda. `false` si otra tienda ya la usa.
+/// Reserva `slug` 90 días a nombre del dueño de `tenant`: nadie más puede
+/// tomarla (los enlaces viejos no llevan a una tienda ajena).
+async fn reserve_slug(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    slug: &str,
+    tenant: Uuid,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO reserved_slugs (slug, owner_id, until)
+         VALUES ($1, (SELECT user_id FROM memberships WHERE tenant_id = $2 AND role = 'owner' LIMIT 1),
+                 now() + interval '90 days')
+         ON CONFLICT (slug) DO UPDATE SET owner_id = EXCLUDED.owner_id, until = EXCLUDED.until",
+    )
+    .bind(slug)
+    .bind(tenant)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+/// Cambia la dirección de la tienda. `false` si otra tienda ya la usa o está
+/// reservada para otra persona. La dirección vieja queda reservada 90 días.
 pub async fn rename_store(pool: &PgPool, tenant: Uuid, slug: &str) -> sqlx::Result<bool> {
+    let mut tx = pool.begin().await?;
+    let old: Option<String> = sqlx::query_scalar("SELECT slug FROM tenants WHERE id = $1")
+        .bind(tenant)
+        .fetch_optional(&mut *tx)
+        .await?;
     let r = sqlx::query(
         "UPDATE tenants SET slug = $2 WHERE id = $1
-         AND NOT EXISTS (SELECT 1 FROM tenants WHERE slug = $2)",
+         AND NOT EXISTS (SELECT 1 FROM tenants WHERE slug = $2)
+         AND NOT EXISTS (SELECT 1 FROM reserved_slugs r
+                         WHERE r.slug = $2 AND r.until > now()
+                           AND r.owner_id IS DISTINCT FROM (SELECT user_id FROM memberships
+                                                            WHERE tenant_id = $1 AND role = 'owner' LIMIT 1))",
     )
     .bind(tenant)
     .bind(slug)
-    .execute(pool)
+    .execute(&mut *tx)
     .await;
     match r {
-        Ok(r) => Ok(r.rows_affected() == 1),
+        Ok(r) if r.rows_affected() == 1 => {
+            if let Some(old) = old.filter(|o| o != slug) {
+                reserve_slug(&mut tx, &old, tenant).await?;
+            }
+            sqlx::query("DELETE FROM reserved_slugs WHERE slug = $1")
+                .bind(slug)
+                .execute(&mut *tx)
+                .await?;
+            tx.commit().await?;
+            Ok(true)
+        }
+        Ok(_) => Ok(false),
         // Dos al mismo tiempo: la segunda choca con el índice único.
         Err(sqlx::Error::Database(e)) if e.is_unique_violation() => Ok(false),
         Err(e) => Err(e),
@@ -961,6 +1022,14 @@ async fn delete_store_in(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     tenant: Uuid,
 ) -> sqlx::Result<()> {
+    // La dirección queda reservada 90 días a nombre del dueño.
+    let slug: Option<String> = sqlx::query_scalar("SELECT slug FROM tenants WHERE id = $1")
+        .bind(tenant)
+        .fetch_optional(&mut **tx)
+        .await?;
+    if let Some(slug) = slug {
+        reserve_slug(tx, &slug, tenant).await?;
+    }
     // Las tablas del principio no borran en cascada: van a mano.
     sqlx::query("UPDATE pages SET current_version_id = NULL WHERE tenant_id = $1")
         .bind(tenant)

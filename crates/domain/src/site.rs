@@ -35,6 +35,28 @@ pub const RESERVED_STORE_SLUGS: &[&str] = &[
     "test",
     "localhost",
     "marketmaker",
+    // Direcciones técnicas o que se confunden con MarketMaker o con servicios
+    // de pago y de gobierno: nadie debería poder armar una tienda "oficial".
+    "send",
+    "mkr",
+    "hola",
+    "login",
+    "ingresar",
+    "registro",
+    "pagos",
+    "pago",
+    "mercadopago",
+    "mercadolibre",
+    "afip",
+    "arca",
+    "seguridad",
+    "smtp",
+    "ftp",
+    "ns1",
+    "ns2",
+    "mx",
+    "billing",
+    "oficial",
 ];
 
 /// Cuántos nombres del final forman el dominio base de la plataforma:

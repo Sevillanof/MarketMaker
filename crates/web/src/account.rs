@@ -4,7 +4,7 @@
 
 use crate::auth::{
     change_password, check_password_link, load_account, request_password_link, save_avatar, save_name,
-    set_password_with_code, sign_in, sign_out,
+    set_password_with_code, sign_in, sign_out, sign_out_everywhere,
 };
 use domain::{CodeRequest, Me, PasswordChange, PasswordSignIn, SetPassword};
 use leptos::prelude::*;
@@ -714,8 +714,14 @@ fn AccountRows(account: domain::AccountInfo) -> impl IntoView {
     let delete_dialog = NodeRef::<leptos::html::Dialog>::new();
     let account_email = account.email.clone();
     let out = Action::new(|_: &()| sign_out());
+    let out_all = Action::new(|_: &()| sign_out_everywhere());
     Effect::new(move |_| {
         if let Some(Ok(())) = out.value().get() {
+            go("/");
+        }
+    });
+    Effect::new(move |_| {
+        if let Some(Ok(())) = out_all.value().get() {
             go("/");
         }
     });
@@ -774,7 +780,7 @@ fn AccountRows(account: domain::AccountInfo) -> impl IntoView {
                 } else {
                     view! {
                         <div class="text-base-content/50">"Sin contraseña"</div>
-                        <div class="text-xs text-base-content/60">"Elegí una para iniciar sesión sin esperar un código por email."</div>
+                        <div class="text-xs text-base-content/60">"Elegí una para entrar sin esperar un email."</div>
                     }.into_any()
                 }}
             </AccountRow>
@@ -786,17 +792,24 @@ fn AccountRows(account: domain::AccountInfo) -> impl IntoView {
                     <button type="button" class="btn btn-outline btn-sm border-red-200 bg-base-100 text-red-700 hover:border-red-300 hover:bg-red-50"
                         on:click=move |_| { out.dispatch(()); }>"Salir"</button>
                 }.into_any()>
-                "Cerrar sesión en este dispositivo"
+                "Cerrar sesión solo en este dispositivo"
+            </AccountRow>
+            <AccountRow icon="log-out" label="Salir de todos"
+                action=view! {
+                    <button type="button" class="btn btn-outline btn-sm border-red-200 bg-base-100 text-red-700 hover:border-red-300 hover:bg-red-50"
+                        on:click=move |_| { out_all.dispatch(()); }>"Salir de todos"</button>
+                }.into_any()>
+                "Cerrar sesión en todos tus dispositivos"
             </AccountRow>
             <AccountRow icon="trash" label="Borrar mi cuenta"
                 action=view! {
                     <button type="button" class="btn btn-outline btn-sm border-red-200 bg-base-100 text-red-700 hover:border-red-300 hover:bg-red-50"
                         on:click=move |_| open_modal(delete_dialog)>"Borrar…"</button>
                 }.into_any()>
-                <span class="text-sm text-base-content/70">"Se borran tu cuenta, tus fotos y las tiendas que son solo tuyas."</span>
+                <span class="text-sm text-base-content/70">"Se borran tu cuenta, tus fotos y las tiendas que son solo tuyas. Te pedimos tu contraseña para confirmar."</span>
             </AccountRow>
         </section>
-        <DeleteAccountDialog dialog=delete_dialog email=account_email/>
+        <DeleteAccountDialog dialog=delete_dialog email=account_email has_password/>
         <NameDialog dialog=name_dialog saved_name/>
         <PasswordDialog dialog=pw_dialog has_password notice/>
     }
@@ -804,10 +817,15 @@ fn AccountRows(account: domain::AccountInfo) -> impl IntoView {
 
 /// "¿Borrar tu cuenta?": hay que escribir el email para confirmar.
 #[component]
-fn DeleteAccountDialog(dialog: NodeRef<leptos::html::Dialog>, email: String) -> impl IntoView {
+fn DeleteAccountDialog(
+    dialog: NodeRef<leptos::html::Dialog>,
+    email: String,
+    has_password: RwSignal<bool>,
+) -> impl IntoView {
     let typed = RwSignal::new(String::new());
+    let password = RwSignal::new(String::new());
     let problem = RwSignal::new(None::<String>);
-    let delete = Action::new(|t: &String| crate::auth::delete_my_account(t.clone()));
+    let delete = Action::new(|(t, p): &(String, String)| crate::auth::delete_my_account(t.clone(), p.clone()));
     Effect::new(move |_| match delete.value().get() {
         Some(Ok(Ok(()))) => go("/"),
         Some(Ok(Err(p))) => problem.set(Some(p)),
@@ -823,13 +841,22 @@ fn DeleteAccountDialog(dialog: NodeRef<leptos::html::Dialog>, email: String) -> 
                     <li>"Tu cuenta y tu foto de perfil."</li>
                     <li>"Tus fotos de «Mis fotos»."</li>
                     <li>"Las tiendas que son solo tuyas, con sus productos y pedidos."</li>
+                    <li>"Las direcciones de esas tiendas quedan reservadas 90 días."</li>
                 </ul>
                 <p class="mt-3 text-sm text-base-content/70">"Para confirmar, escribí "<b class="text-base-content">{email}</b>"."</p>
                 <form class="mt-4 flex flex-col gap-3"
-                    on:submit=move |ev| { ev.prevent_default(); problem.set(None); delete.dispatch(typed.get_untracked()); }>
+                    on:submit=move |ev| { ev.prevent_default(); problem.set(None); delete.dispatch((typed.get_untracked(), password.get_untracked())); }>
                     <input class="input w-full" type="email" aria-label="Tu email" autocomplete="off"
                         prop:value=move || typed.get()
                         on:input=move |ev| typed.set(event_target_value(&ev))/>
+                    {move || has_password.get().then(|| view! {
+                        <label class="flex flex-col gap-1 text-sm">
+                            <span class="font-semibold">"Tu contraseña"</span>
+                            <input class="input w-full" type="password" autocomplete="current-password"
+                                prop:value=move || password.get()
+                                on:input=move |ev| password.set(event_target_value(&ev))/>
+                        </label>
+                    })}
                     {move || problem.get().map(|p| view! { <FieldNote ok=false text=p/> })}
                     <div class="flex justify-end gap-2">
                         <button type="button" class="btn btn-ghost" autofocus on:click=move |_| close_modal(dialog)>"Cancelar"</button>

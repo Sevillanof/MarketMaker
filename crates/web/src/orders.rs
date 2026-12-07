@@ -102,9 +102,11 @@ async fn tell_buyer(
         .await
         .map(|i| i.whatsapp)
         .unwrap_or_default();
-    crate::email::send(crate::email::update_to_buyer(
-        what, store_name, slug, &o, &d, &whatsapp,
-    ));
+    crate::email::send_for_store(
+        pool,
+        tenant,
+        crate::email::update_to_buyer(what, store_name, slug, &o, &d, &whatsapp),
+    );
 }
 
 /// "Reintentar": vuelve a crear en Andreani el envío que falló.

@@ -48,12 +48,11 @@ pub async fn send_regret(form: RegretForm) -> Result<RegretOutcome, ServerFnErro
             .await
             .map_err(internal)?;
         if let Some(o) = order {
-            crate::email::send(crate::email::regret_to_buyer(
-                &o.email,
-                &tenant.name,
-                number,
-                &code,
-            ));
+            crate::email::send_for_store(
+                &pool,
+                tenant.id,
+                crate::email::regret_to_buyer(&o.email, &tenant.name, number, &code),
+            );
             crate::email::send(crate::email::regret_to_owner(
                 owners,
                 &tenant.name,
