@@ -375,8 +375,19 @@
 .nw-ph { text-decoration: none; visibility: hidden; }
 .nw-purchase-row { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; }
 .nw-purchase-row .nw-buy { align-self: flex-end; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Tarjeta muy angosta: menos relleno en el botón antes que cortar «Agregar al carrito». */
-@container card (max-width: 130px) { .nw-purchase-row .nw-buy { padding-inline: 3px; } }
+/* Tarjeta angosta: «Agregar al carrito» quedaría diminuto; el botón pasa a «+». */
+.nw-buy .nw-buy-p { display:none; }
+@container card (max-width: 150px) {
+  .nw-purchase-row .nw-buy:not(.is-plus) { width:44px; min-width:44px; min-height:44px; padding:0; font-size:1.5rem; line-height:1; }
+  .nw-buy:not(.is-plus) .nw-buy-t { display:none; }
+  .nw-buy:not(.is-plus) .nw-buy-p { display:inline; }
+}
+/* Pantallas táctiles: los botones de la tarjeta miden al menos 44 px (el
+   corazón y los enlaces del pie ya tienen su zona de toque, ver tailwind.css). */
+@media (pointer: coarse) {
+  .nw-purchase-row .nw-buy { min-height:44px; }
+  .nw-purchase-row .nw-buy.is-plus { min-width:44px; }
+}
 .nw-price strong { margin-top: 0; }
 /* «Flotante translúcida»: el panel nunca baja de 85 % para que el texto se lea sobre cualquier foto. */
 @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
@@ -480,6 +491,8 @@
 /* El diseño 2 pinta los botones con borde y texto del color; acá el botón va relleno, así que el texto tiene que ser el claro (contraste). */
 .mk-nw .nw-pdp-buy .btn.mk-btn, .mk-nw .nw-pdp-buy .btn.mk-btn:hover { color:var(--on-accent); --btn-fg:var(--on-accent); }
 .nw-pdp-main .mk-fav { right:12px; top:12px; }
+/* Producto agotado: botón gris y quieto, que no parece de compra. */
+.mk-nw .nw-pdp-buy .btn.mk-btn.mk-soldout, .mk-nw .nw-pdp-buy .btn.mk-btn.mk-soldout:hover { width:100%; min-height:44px; background:var(--color-base-300); border-color:var(--color-base-300); color:color-mix(in oklab, var(--color-base-content) 62%, transparent); --btn-fg:color-mix(in oklab, var(--color-base-content) 62%, transparent); box-shadow:none; opacity:1; cursor:not-allowed; }
 .nw-pdp-price s { text-decoration:line-through; }
 .nw-pdp-stock { font-weight:700; color:var(--accent); }
 

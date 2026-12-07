@@ -208,6 +208,36 @@ pub fn is_reserved_path(path: &str) -> bool {
     })
 }
 
+/// Direcciones que atiende la aplicación y no son páginas de la tienda:
+/// un enlace a ellas nunca está «roto».
+pub const APP_PATHS: &[&str] = &[
+    "/terminos",
+    "/privacidad",
+    "/arrepentimiento",
+    "/comprar",
+    "/pedido",
+    "/mi-cuenta",
+    "/cuenta",
+    "/categorias",
+    "/vista-previa",
+];
+
+/// ¿El enlace `href` lleva a una página de la tienda que no existe? `pages`
+/// son las direcciones de sus páginas. Los enlaces externos, a un bloque
+/// (`#…`) o a una dirección de la aplicación nunca están rotos.
+pub fn is_dead_link(pages: &[String], href: &str) -> bool {
+    let Some(path) = normalize_path(href) else {
+        return false;
+    };
+    if path == "/" || is_reserved_path(&path) {
+        return false;
+    }
+    let app = APP_PATHS
+        .iter()
+        .any(|a| path == *a || path.strip_prefix(a).is_some_and(|r| r.starts_with('/')));
+    !app && !pages.iter().any(|p| *p == path)
+}
+
 /// Nombre para una página nueva a partir de su dirección: `/sobre-nosotros`
 /// → `Sobre nosotros`.
 pub fn name_from_path(path: &str) -> String {
@@ -302,6 +332,11 @@ impl PageDoc {
             0 => "Inicio",
             i => self.pages.get(i - 1).map_or("Inicio", |p| p.name.as_str()),
         }
+    }
+
+    /// Direcciones de las páginas de la tienda (sin Inicio).
+    pub fn page_paths(&self) -> Vec<String> {
+        self.pages.iter().map(|p| p.path.clone()).collect()
     }
 
     /// Página a la que lleva el enlace `href`, si existe.
@@ -1446,6 +1481,25 @@ pub fn validate(doc: &PageDoc) -> Result<(), Vec<String>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn links_to_missing_store_pages_are_dead() {
+        let pages = vec!["/ofertas".to_string()];
+        // Páginas que la tienda no tiene.
+        assert!(is_dead_link(&pages, "/contacto"));
+        assert!(is_dead_link(&pages, "/Preguntas-Frecuentes/?x=1"));
+        // Las que sí tiene, el Inicio, bloques, externos y vacíos nunca están rotos.
+        assert!(!is_dead_link(&pages, "/ofertas"));
+        assert!(!is_dead_link(&pages, "/"));
+        assert!(!is_dead_link(&pages, "/#productos"));
+        assert!(!is_dead_link(&pages, "#w-abc"));
+        assert!(!is_dead_link(&pages, "https://wa.me/5491100000000"));
+        assert!(!is_dead_link(&pages, ""));
+        // Direcciones de la aplicación.
+        for app in ["/arrepentimiento", "/terminos", "/mi-cuenta/pedidos", "/comprar", "/entrar"] {
+            assert!(!is_dead_link(&pages, app), "{app}");
+        }
+    }
+
     use super::*;
 
     /// Menús y anuncios guardados antes de los estilos nuevos: se ven igual.

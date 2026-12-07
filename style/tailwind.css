@@ -2383,10 +2383,12 @@ dialog.mk-open-sheet .mk-dialog-box::before {
   border-radius: var(--radius-box); box-shadow: 0 8px 30px #0004; padding: 0.875rem;
 }
 @media (max-width: 639px) {
+  /* En el celular el cartel sale debajo del corazón tocado (no pegado al
+     borde de abajo, lejos de él), sin pasarse de la parte de abajo. */
   .mk-favpop {
-    left: 0; right: 0; top: auto; bottom: 0; width: auto;
-    border-radius: var(--radius-box) var(--radius-box) 0 0;
-    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    left: 0.5rem; right: 0.5rem; width: auto;
+    top: max(0.5rem, min(calc(var(--fy) + 0.5rem), calc(100dvh - 17rem)));
+    padding: 1rem;
   }
 }
 
@@ -3733,16 +3735,9 @@ dialog.mk-open-center .mk-dialog-box {
 .mk-fd-body .mk-pbtn .btn { min-height: 44px; }
 .mk-fd-body .mk-pbtn .btn-primary,
 .mk-fd-body .mk-pbtn .btn-primary span { white-space: nowrap; }
-.mk-fd-added {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 22px;
-  margin-top: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--color-primary);
-}
+/* «Agregaste N al carrito» ya no se ve debajo del botón (dice «Agregado»);
+   el texto queda oculto para lectores de pantalla. */
+.mk-fd-added { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (min-width: 701px) {
   dialog.mk-open-center .mk-fd-body .nw-pdp {
     grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
@@ -3776,9 +3771,9 @@ dialog.mk-open-center .mk-dialog-box {
 .mk-fd-body .mk-fd-buy .btn-primary { flex: 1 1 150px; min-width: 150px; }
 .mk-fd-body .mk-pvar > * { padding-inline: 0; margin-bottom: 0; }
 /* La compra termina a la altura del final de la foto (las miniaturas quedan
-   debajo): 60 px (miniatura + separación) menos los 30 px del renglón «Agregado». */
+   debajo): 60 px (miniatura + separación). */
 @media (min-width: 701px) {
-  dialog.mk-open-center .mk-fd-body .nw-pdp:has(.nw-pdp-thumbs) .nw-pdp-info { padding-bottom: 30px; }
+  dialog.mk-open-center .mk-fd-body .nw-pdp:has(.nw-pdp-thumbs) .nw-pdp-info { padding-bottom: 60px; }
 }
 /* En la ficha el color o talle elegido ya se ve marcado: el título dice solo
    «Color» / «Talle», sin repetir el nombre. */
@@ -4082,7 +4077,9 @@ body:has(dialog[open]) .mk-cart-bar { display: none; }
   pointer-events: none;
   transition: opacity 0.18s, transform 0.18s;
 }
-.mk-fd-toast.is-on { opacity: 1; transform: none; }
+/* El aviso ya no se dibuja: el botón dice «Agregado» y el número del carrito
+   sube. Queda para los lectores de pantalla (role="status"). */
+.mk-fd-toast, .mk-fd-toast.is-on { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; box-shadow: none; opacity: 0; }
 .mk-fd-count.is-bump { animation: mk-bump 0.4s; }
 @keyframes mk-bump { 40% { transform: scale(1.35); } }
 @media (prefers-reduced-motion: reduce) { .mk-fd-count.is-bump { animation: none; }

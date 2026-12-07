@@ -72,6 +72,39 @@ pub struct StoreLinks {
 #[derive(Clone, Copy)]
 pub struct LegalInFooter;
 
+/// Direcciones de las páginas de la tienda, por contexto. Con esto el menú y
+/// el pie no muestran enlaces a páginas que no existen (en el editor sí se
+/// ven, para poder arreglarlos).
+#[derive(Clone)]
+pub struct StorePaths(pub Vec<String>);
+
+/// Saca de `links` los que llevan a una página de la tienda que no existe.
+/// Solo en la tienda y solo si se sabe cuáles páginas hay.
+pub fn live_links(links: Vec<domain::LinkItem>, editing: bool) -> Vec<domain::LinkItem> {
+    let Some(StorePaths(paths)) = use_context::<StorePaths>().filter(|_| !editing) else {
+        return links;
+    };
+    fn walk(links: Vec<domain::LinkItem>, paths: &[String]) -> Vec<domain::LinkItem> {
+        links
+            .into_iter()
+            .filter_map(|mut l| {
+                let had_children = !l.children.is_empty();
+                l.children = walk(std::mem::take(&mut l.children), paths);
+                if domain::is_dead_link(paths, &l.href) {
+                    if l.children.is_empty() {
+                        return None;
+                    }
+                    l.href.clear();
+                } else if had_children && l.children.is_empty() && l.href.trim().is_empty() {
+                    return None;
+                }
+                Some(l)
+            })
+            .collect()
+    }
+    walk(links, &paths)
+}
+
 /// Producto abierto en la ficha de la tienda, por contexto. Si está, las
 /// tarjetas de producto se pueden tocar para abrir su ficha.
 #[derive(Clone, Copy)]
@@ -851,7 +884,7 @@ pub fn NavbarWidget(props: NavbarProps, editing: bool, uid: String) -> impl Into
     let logo_url = or_store(&props.logo_url, &store.logo_url);
     let columns = props.menu == "columns";
     let wide = props.menu == "panel" || columns;
-    let links = props.links;
+    let links = live_links(props.links, editing);
     let desktop = links
         .clone()
         .into_iter()
@@ -985,7 +1018,7 @@ pub fn NavbarWidget(props: NavbarProps, editing: bool, uid: String) -> impl Into
                         {(!logo_url.is_empty()).then(|| view! {
                             <img class="h-8 w-auto max-w-32 min-w-8 shrink-0 object-contain object-left" src=logo_url.clone() alt="" draggable="false"/>
                         })}
-                        <span class="truncate" style=brand_style>
+                        <span class="line-clamp-2 whitespace-normal leading-[1.1] [overflow-wrap:anywhere]" style=brand_style>
                             {brand_main}
                             {brand_dot.then(|| view! { <i>"."</i> })}
                         </span>
@@ -1468,6 +1501,15 @@ pub fn FooterWidget(props: FooterProps, editing: bool) -> impl IntoView {
     } else {
         own.to_string()
     };
+    // Tiendas armadas sin nombre quedaron con «…para vos, .»: sin la coma suelta.
+    let phrase = phrase.replace(", .", ".");
+    // En la tienda no se muestra una frase de ejemplo sin cambiar: en el editor
+    // sí, para que se vea qué falta escribir.
+    let phrase = if !editing && domain::is_placeholder(&phrase) {
+        String::new()
+    } else {
+        phrase
+    };
     // Abajo, en una sola línea: el texto legal y los horarios.
     let bottom: Vec<String> = [legal, store.hours.clone()]
         .into_iter()
@@ -1478,8 +1520,7 @@ pub fn FooterWidget(props: FooterProps, editing: bool) -> impl IntoView {
     let channels = store_channels(&store);
     // Cada enlace con "hijos" es una columna con título; los enlaces sueltos
     // de los documentos viejos van todos juntos en una columna.
-    let (groups, loose): (Vec<_>, Vec<_>) = props
-        .links
+    let (groups, loose): (Vec<_>, Vec<_>) = live_links(props.links, editing)
         .into_iter()
         .partition(|l| !l.children.is_empty());
     let mut columns: Vec<(String, String, Vec<domain::LinkItem>)> = groups
