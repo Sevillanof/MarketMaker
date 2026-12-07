@@ -356,7 +356,7 @@ pub(crate) fn TransferRow(
                         on:click=move |_| {
                             text.with_value(|t| widgets::copy_text(t, move |ok| {
                                 done.set(Some(ok));
-                                set_timeout(move || done.set(None), std::time::Duration::from_millis(1800));
+                                set_timeout(move || _ = done.try_set(None), std::time::Duration::from_millis(1800));
                             }));
                         }>
                         {move || match done.get() {

@@ -369,7 +369,7 @@ pub fn VariantBuy(
                                 cart.add(&id, q);
                                 qty.set(1);
                                 added.set(true);
-                                set_timeout(move || added.set(false), std::time::Duration::from_millis(2000));
+                                set_timeout(move || _ = added.try_set(false), std::time::Duration::from_millis(2000));
                             }
                         }
                     }>
@@ -516,8 +516,16 @@ pub fn ProductSheetWidget(
         }
         .into_any()
     } else {
-        view! { <div class="nw-pdp-buy"><button type="button" class="btn btn-primary mk-btn" disabled>"Agotado"</button></div> }
-            .into_any()
+        // Misma caja que la compra (`mk-fd-buy`): en el celular queda fija abajo,
+        // en compu en su lugar de siempre, y no parece un botón activo.
+        view! {
+            <div class="nw-pdp-buy">
+                <div class="mk-fd-buy">
+                    <button type="button" class="btn mk-btn mk-soldout" disabled>"Agotado"</button>
+                </div>
+            </div>
+        }
+        .into_any()
     };
     let mut style = format!(
         "--pdp-ratio:{};--radius:{}px;",

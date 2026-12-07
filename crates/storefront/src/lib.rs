@@ -60,6 +60,8 @@ pub fn StorefrontPage(view: PageView, #[prop(into)] path: String) -> impl IntoVi
     ProductFilter::provide_from_url();
     // Carrito del comprador, guardado en su navegador (ver `widgets::cart`).
     Cart::provide(products.clone());
+    // El menú y el pie no muestran enlaces a páginas que la tienda no tiene.
+    provide_context(widgets::StorePaths(doc.page_paths()));
     let ctx = RenderCtx {
         products: products.clone(),
         editing: false,
@@ -157,11 +159,9 @@ pub fn StorefrontPage(view: PageView, #[prop(into)] path: String) -> impl IntoVi
         .iter()
         .any(|n| matches!(n.widget, domain::Widget::Navbar(_)));
     // Toda página necesita un título principal (lectores de pantalla y
-    // buscadores). Lo pone el banner; si la página no tiene, va uno oculto.
-    let has_h1 = nodes
-        .iter()
-        .any(|n| matches!(&n.widget, domain::Widget::Banner(b) if !b.title.trim().is_empty()));
-    let heading = (!has_h1).then(|| {
+    // buscadores). El título del banner se dibuja como h4 (por el estilo de
+    // los widgets), así que el h1 va siempre, oculto.
+    let heading = Some({
         let text = match page {
             0 => store_name.clone(),
             i => format!("{} · {}", doc.pages[i - 1].name, store_name),

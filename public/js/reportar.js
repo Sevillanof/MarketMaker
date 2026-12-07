@@ -21,7 +21,10 @@
     '@media (min-width:640px){body:has(.mk-help) #mkbug-fab{left:auto;right:16px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 71px)}}' +
     // En el editor, en la columna de herramientas de la izquierda (vacía), para no tapar el panel de ajustes.
     '@media (min-width:640px){body:has(.mk-help-ed) #mkbug-fab{right:auto;left:calc((4.5rem - 2.75rem) / 2)}}' +
-    '@media (max-width:639px){#mkbug-fab{left:auto;right:16px;bottom:max(84px,env(safe-area-inset-bottom))}}' +
+    '@media (max-width:639px){#mkbug-fab{left:auto;right:16px;bottom:max(84px,env(safe-area-inset-bottom))}' +
+    // En el celular, con una ventana abierta (ficha, pago), el cartel de favoritos o
+    // un campo en uso, el botón se esconde: tapaba los campos y la flecha de las listas.
+    'body:has(dialog[open]) #mkbug-fab,body:has(.mk-favpop) #mkbug-fab,body:has(input:focus,select:focus,textarea:focus) #mkbug-fab{display:none}}' +
     '@media print{#mkbug-fab,#mkbug-root{display:none!important}}' +
     '#mkbug-root{position:fixed;inset:0;z-index:2147483000;font:14px/1.45 system-ui,sans-serif;color:#1f2430;touch-action:none;overscroll-behavior:contain}' +
     '#mkbug-dim{position:absolute;inset:0;background:rgba(15,20,35,.55);cursor:crosshair}' +

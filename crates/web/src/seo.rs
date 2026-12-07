@@ -144,7 +144,17 @@ mod http_routes {
         }
         let doc = domain::parse_doc(page.doc?).ok()?;
         let mut urls = vec![format!("{base}/")];
-        urls.extend(doc.pages.iter().map(|p| format!("{base}{}", p.path)));
+        // Una página que solo tiene menú y pie está vacía: no se ofrece a Google.
+        urls.extend(
+            doc.pages
+                .iter()
+                .filter(|p| {
+                    p.nodes.iter().any(|n| {
+                        !matches!(n.widget, domain::Widget::Navbar(_) | domain::Widget::Footer(_))
+                    })
+                })
+                .map(|p| format!("{base}{}", p.path)),
+        );
         urls.push(format!("{base}/arrepentimiento"));
         let products = db::products::list_for_buyers(pool, tenant.id)
             .await

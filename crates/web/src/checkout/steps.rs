@@ -311,6 +311,7 @@ pub(crate) fn Checkout(view: PageView, info: CheckoutInfo) -> impl IntoView {
                                 view! {
                                     <li class="mk-co-st" class:is-on=move || step.get() == n class:is-done=move || { step.get() > n }>
                                         <button type="button" disabled=move || step.get() <= n
+                                            aria-label=format!("Paso {n}: {title}")
                                             aria-current=move || (step.get() == n).then_some("step")
                                             on:click=move |_| { step.set(n); focus_id(format!("step-{n}")); }>
                                             <span class="mk-co-n" aria-hidden="true">{n}</span>

@@ -484,9 +484,19 @@ pub fn CardCartButton(
             "Agregar al carrito",
         ),
     };
+    // En una tarjeta muy angosta el texto queda chico: el botón pasa solo a «+»
+    // (ver `.nw-buy-t` / `.nw-buy-p` en widgets-new.css).
+    let swap = nw.is_some() && !plus;
+    let content = move |text: &'static str| {
+        if swap {
+            view! { <span class="nw-buy-t">{text}</span><span class="nw-buy-p" aria-hidden="true">"+"</span> }.into_any()
+        } else {
+            text.into_any()
+        }
+    };
     let Some(cart) = use_context::<Cart>() else {
         return view! {
-            <span class=class.replace(" relative z-10", "") aria-hidden="true">{text}</span>
+            <span class=class.replace(" relative z-10", "") aria-hidden="true">{content(text)}</span>
         }
         .into_any();
     };
@@ -496,7 +506,7 @@ pub fn CardCartButton(
         return view! {
             <button type="button" class=class
                 aria-label=format!("Elegir color o talle de {}", product.name)
-                on:click=move |_| crate::product_page::open_product(&id)>{if plus { "+" } else { "Elegir opciones" }}</button>
+                on:click=move |_| crate::product_page::open_product(&id)>{if plus { "+".into_any() } else { content("Elegir opciones") }}</button>
         }
         .into_any();
     }
@@ -511,7 +521,7 @@ pub fn CardCartButton(
             <button type="button" class=class
                 aria-label=label.clone()
                 data-wait="Agregando…"
-                on:click=move |_| id.with_value(|id| cart.add(id, 1))>{text}</button>
+                on:click=move |_| id.with_value(|id| cart.add(id, 1))>{content(text)}</button>
         }>
             <CartQty id name=name.clone() cart card=true/>
         </Show>
@@ -696,14 +706,9 @@ fn shipping_hint() -> String {
             cents: 0,
             pickup: _,
         } => "Gratis".to_string(),
-        H::Fixed {
-            cents,
-            pickup: true,
-        } => format!("{} o retiro gratis", short_price(cents)),
-        H::Fixed {
-            cents,
-            pickup: false,
-        } => short_price(cents),
+        // Con costo que todavía no está en el total, mostrar el monto junto a
+        // «Total sin envío» confundía: el envío se ve y se suma en el pago.
+        H::Fixed { .. } => "Se calcula en el próximo paso".to_string(),
         H::PickupOnly => "Retiro gratis en el local".to_string(),
         H::Later => "Se calcula en el próximo paso".to_string(),
     }
@@ -821,7 +826,8 @@ pub fn AddToCart(
                     qty.set(1);
                     added.set(true);
                     notice.set(Some(format!("Agregaste {q} al carrito")));
-                    set_timeout(move || added.set(false), std::time::Duration::from_millis(2000));
+                    // try_set: si ya salió de la página (ir a pagar), la señal no existe más.
+                    set_timeout(move || _ = added.try_set(false), std::time::Duration::from_millis(2000));
                 }>
                 {move || if added.get() {
                     view! { {check_icon()}<span class="truncate">"Agregado"</span> }.into_any()
@@ -888,8 +894,8 @@ pub fn CartBar() -> impl IntoView {
             let mine = token.get_value();
             set_timeout(
                 move || {
-                    if token.get_value() == mine {
-                        flash.set(false);
+                    if token.try_get_value() == Some(mine) {
+                        _ = flash.try_set(false);
                     }
                 },
                 std::time::Duration::from_millis(BAR_MS),
