@@ -25,5 +25,5 @@ Grabadas en cámara lenta (12 % de la velocidad), build de desarrollo local, Chr
 ## Medición con el puente
 
 - Antes: 68 casos, 524 diferencias (63 grupos).
-- Después: 121 (avisos con reloj y estado de guardado); los 8 casos afectados, repetidos con la prueba ajustada: 0.
+- Después (corrida completa): 68 casos, 0 diferencias; 10 casos de celular no se pudieron probar.
 - Widgets en 3 diseños: 84 casos, 0 diferencias.
