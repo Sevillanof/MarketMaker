@@ -6,9 +6,10 @@ use leptos::prelude::*;
 use leptos_meta::{provide_meta_context, MetaTags, Title};
 use leptos_router::{
     components::{ParentRoute, Redirect, Route, Router, Routes},
-    hooks::use_location,
+    hooks::{use_location, use_url},
     path, SsrMode, StaticSegment, WildcardSegment,
 };
+use motion::Smooth;
 use storefront::StorefrontPage;
 
 mod account;
@@ -32,6 +33,7 @@ mod legal;
 pub mod limits;
 #[cfg(feature = "ssr")]
 pub mod media;
+mod motion;
 #[cfg(feature = "ssr")]
 pub mod mp;
 mod orders;
@@ -89,8 +91,18 @@ if(q.length==1){t0=Date.now();n=0;tick()}},true)})()"#;
 /// dirección lleva `?agent=1` (queda guardado en ese navegador) o si el
 /// navegador ya lo tiene guardado. Los visitantes comunes no lo bajan.
 const AGENT_LOADER: &str = r#"try{if(/[?&]agent=1(&|$)/.test(location.search))localStorage.mkAgent='1';
-if(localStorage.mkAgent==='1'){var a=document.createElement('script');a.src='/js/agent-bridge.js?v=1';document.head.appendChild(a)}}catch(e){}"#;
+if(localStorage.mkAgent==='1'){var a=document.createElement('script');a.src='/js/agent-bridge.js?v=2';document.head.appendChild(a)}}catch(e){}"#;
 
+/// `window.mkFade()`: promesa que se cumple cuando el navegador ya guardó la
+/// pantalla de ahora; lo que se cambie enseguida entra fundido. Sin View
+/// Transitions o con «menos movimiento» se cumple al instante. La usan
+/// `ui::fade_colors` y el botón de modo oscuro. Solo para cambios de color.
+const FADE: &str = r#"window.mkFade=function(){if(!document.startViewTransition||document.visibilityState!='visible'||matchMedia('(prefers-reduced-motion: reduce)').matches)return Promise.resolve();
+return new Promise(function(go){var t=document.startViewTransition(function(){return new Promise(function(done){go();setTimeout(done,0)})});t.ready.catch(function(){});t.finished.catch(function(){})})}"#;
+
+/// Fondo antes de que llegue la hoja de estilos (por ejemplo al ir al editor,
+/// que es otro subdominio). Sin especificidad: cualquier tema lo pisa.
+const CANVAS: &str = ":where(html){background-color:#f8f8f8;color-scheme:light}";
 
 pub fn shell(options: LeptosOptions) -> impl IntoView {
     view! {
@@ -99,6 +111,9 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
             <head>
                 <meta charset="utf-8"/>
                 <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <meta name="color-scheme" content="light"/>
+                <style inner_html=CANVAS></style>
+                <script inner_html=FADE></script>
                 <AutoReload options=options.clone()/>
                 <leptos_meta::HashedStylesheet options=options.clone() id="leptos"/>
                 <script inner_html=KEEP_TAPS></script>
@@ -137,59 +152,64 @@ pub fn App() -> impl IntoView {
         }
     });
 
+    // Cambio de página sin pantallas vacías (ver `motion`).
+    let routing = RwSignal::new(false);
+    provide_context(motion::Routing(routing));
+
     view! {
         <Title text="Marketplace"/>
 
         <ui::NoticeHost/>
-        <Router>
+        <Router set_is_routing=SignalSetter::map(move |on| routing.set(on))>
             <analytics::TrackPages/>
             <main>
                 <Routes fallback=|| view! { <platform::NotAStore/> }>
-                    <Route path=StaticSegment("") view=Home ssr=SsrMode::Async/>
+                    <Route path=StaticSegment("") view=Smooth(Home) ssr=SsrMode::Async/>
                     // El editor se baja aparte (`cargo leptos build --split`): quien
                     // compra en una tienda no carga su código.
-                    <Route path=path!("/editor") view={leptos_router::Lazy::<EditorRoute>::new()} ssr=SsrMode::Async/>
-                    <Route path=path!("/entrar") view={leptos_router::Lazy::<SignInRoute>::new()} ssr=SsrMode::Async/>
-                    <Route path=path!("/cuenta") view={leptos_router::Lazy::<AccountRoute>::new()} ssr=SsrMode::Async/>
-                    <Route path=path!("/mis-fotos") view={leptos_router::Lazy::<PhotosRoute>::new()} ssr=SsrMode::Async/>
+                    <Route path=path!("/editor") view={Smooth(leptos_router::Lazy::<EditorRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/entrar") view={Smooth(leptos_router::Lazy::<SignInRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/cuenta") view={Smooth(leptos_router::Lazy::<AccountRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/mis-fotos") view={Smooth(leptos_router::Lazy::<PhotosRoute>::new())} ssr=SsrMode::Async/>
                     // El menú del panel es el marco de estas páginas: queda fijo y
                     // solo cambia el contenido.
-                    <ParentRoute path=path!("/tienda/:slug") view={leptos_router::Lazy::<PanelLayoutRoute>::new()} ssr=SsrMode::Async>
-                        <Route path=path!("") view={leptos_router::Lazy::<HomeRoute>::new()} ssr=SsrMode::Async/>
-                        <Route path=path!("productos") view={leptos_router::Lazy::<ProductsRoute>::new()} ssr=SsrMode::Async/>
-                        <Route path=path!("productos/:id") view={leptos_router::Lazy::<ProductEditRoute>::new()} ssr=SsrMode::Async/>
-                        <Route path=path!("pedidos") view={leptos_router::Lazy::<OrdersRoute>::new()} ssr=SsrMode::Async/>
-                        <Route path=path!("cobros") view={leptos_router::Lazy::<PaymentsRoute>::new()} ssr=SsrMode::Async/>
-                        <Route path=path!("cupones") view={leptos_router::Lazy::<CouponsRoute>::new()} ssr=SsrMode::Async/>
-                        <Route path=path!("ventas") view={leptos_router::Lazy::<SalesRoute>::new()} ssr=SsrMode::Async/>
-                        <Route path=path!("datos") view={leptos_router::Lazy::<StoreInfoRoute>::new()} ssr=SsrMode::Async/>
+                    <ParentRoute path=path!("/tienda/:slug") view={Smooth(leptos_router::Lazy::<PanelLayoutRoute>::new())} ssr=SsrMode::Async>
+                        <Route path=path!("") view={Smooth(leptos_router::Lazy::<HomeRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("productos") view={Smooth(leptos_router::Lazy::<ProductsRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("productos/:id") view={Smooth(leptos_router::Lazy::<ProductEditRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("pedidos") view={Smooth(leptos_router::Lazy::<OrdersRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("cobros") view={Smooth(leptos_router::Lazy::<PaymentsRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("cupones") view={Smooth(leptos_router::Lazy::<CouponsRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("ventas") view={Smooth(leptos_router::Lazy::<SalesRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("datos") view={Smooth(leptos_router::Lazy::<StoreInfoRoute>::new())} ssr=SsrMode::Async/>
                     </ParentRoute>
-                    <Route path=path!("/admin/uso") view={leptos_router::Lazy::<UsageRoute>::new()} ssr=SsrMode::Async/>
-                    <Route path=path!("/comprar") view=checkout::CheckoutPage ssr=SsrMode::Async/>
-                    <Route path=path!("/terminos") view=legal::TermsPage/>
-                    <Route path=path!("/privacidad") view=legal::PrivacyPage/>
-                    <Route path=path!("/arrepentimiento") view=regret::RegretPage ssr=SsrMode::Async/>
-                    <Route path=path!("/pedido/:id") view=checkout::OrderPage ssr=SsrMode::Async/>
+                    <Route path=path!("/admin/uso") view={Smooth(leptos_router::Lazy::<UsageRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/comprar") view=Smooth(checkout::CheckoutPage) ssr=SsrMode::Async/>
+                    <Route path=path!("/terminos") view=Smooth(legal::TermsPage)/>
+                    <Route path=path!("/privacidad") view=Smooth(legal::PrivacyPage)/>
+                    <Route path=path!("/arrepentimiento") view=Smooth(regret::RegretPage) ssr=SsrMode::Async/>
+                    <Route path=path!("/pedido/:id") view=Smooth(checkout::OrderPage) ssr=SsrMode::Async/>
                     // La cuenta a secas abre los pedidos.
-                    <Route path=path!("/mi-cuenta") view=|| view! { <Redirect path="/mi-cuenta/pedidos"/> } ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/entrar") view=buyer_ui::BuyerEnterPage ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/pedidos") view=buyer_ui::BuyerOrdersPage ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/pedidos/:id") view=buyer_ui::BuyerOrderPage ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/favoritos") view=buyer_ui::BuyerFavoritesPage ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/datos") view=|| view! { <buyer_ui::BuyerProfilePage section="datos"/> } ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/direcciones") view=|| view! { <buyer_ui::BuyerProfilePage section="direcciones"/> } ssr=SsrMode::Async/>
-                    <Route path=path!("/entrar/pase") view=platform::PassPage ssr=SsrMode::Async/>
-                    <Route path=path!("/dev/widgets") view=dev::DevWidgetsPage/>
-                    <Route path=path!("/dev/designs") view=dev::DevDesignsPage/>
-                    <Route path=path!("/dev/menus") view=dev::DevMenusPage/>
-                    <Route path=path!("/dev/bloque") view=dev::DevBlockPage/>
-                    <Route path=path!("/dev/skeleton") view=dev::DevSkeletonPage/>
+                    <Route path=path!("/mi-cuenta") view=Smooth(|| view! { <Redirect path="/mi-cuenta/pedidos"/> }) ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/entrar") view=Smooth(buyer_ui::BuyerEnterPage) ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/pedidos") view=Smooth(buyer_ui::BuyerOrdersPage) ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/pedidos/:id") view=Smooth(buyer_ui::BuyerOrderPage) ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/favoritos") view=Smooth(buyer_ui::BuyerFavoritesPage) ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/datos") view=Smooth(|| view! { <buyer_ui::BuyerProfilePage section="datos"/> }) ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/direcciones") view=Smooth(|| view! { <buyer_ui::BuyerProfilePage section="direcciones"/> }) ssr=SsrMode::Async/>
+                    <Route path=path!("/entrar/pase") view=Smooth(platform::PassPage) ssr=SsrMode::Async/>
+                    <Route path=path!("/dev/widgets") view=Smooth(dev::DevWidgetsPage)/>
+                    <Route path=path!("/dev/designs") view=Smooth(dev::DevDesignsPage)/>
+                    <Route path=path!("/dev/menus") view=Smooth(dev::DevMenusPage)/>
+                    <Route path=path!("/dev/bloque") view=Smooth(dev::DevBlockPage)/>
+                    <Route path=path!("/dev/skeleton") view=Smooth(dev::DevSkeletonPage)/>
                     // Lo guardado sin publicar, para la vista de celular del editor.
-                    <Route path=path!("/vista-previa") view=DraftPreviewPage ssr=SsrMode::Async/>
+                    <Route path=path!("/vista-previa") view=Smooth(DraftPreviewPage) ssr=SsrMode::Async/>
                     // Las demás páginas de la tienda (/ofertas, /categorias…).
-                    <Route path=WildcardSegment("any") view=Home ssr=SsrMode::Async/>
+                    <Route path=WildcardSegment("any") view=Smooth(Home) ssr=SsrMode::Async/>
                 </Routes>
             </main>
+            <motion::StoreSlow/>
             <editor::UploadTray/>
         </Router>
     }
@@ -222,7 +242,16 @@ pub(crate) fn not_found_status() {
 fn HomePage() -> impl IntoView {
     let page = Resource::new(|| (), |_| load_page("home".to_string()));
     let me = Resource::new(|| (), |_| who_am_i());
-    let location = use_location();
+    // La dirección de esta ruta, no la del navegador: si se va a otra, esta
+    // página se queda como estaba hasta que la nueva esté lista.
+    let url = use_url();
+    let path = RwSignal::new(url.with_untracked(|u| u.path().to_string()));
+    Effect::new(move |_| {
+        let next = url.with(|u| u.path().to_string());
+        if next != path.get_untracked() {
+            path.set(next);
+        }
+    });
     view! {
         <Suspense fallback=|| view! { <ui::PageSkeleton/> }>
             {move || Suspend::new(async move {
@@ -244,7 +273,7 @@ fn HomePage() -> impl IntoView {
                     }
                     .into_any(),
                     Ok(view) => {
-                        if view.doc.page_index(&location.pathname.get_untracked()).is_none() {
+                        if view.doc.page_index(&path.get_untracked()).is_none() {
                             not_found_status();
                         }
                         view! {
@@ -253,7 +282,7 @@ fn HomePage() -> impl IntoView {
                         {view.test_store.then(|| view! { <TestStoreTag/> })}
                         <buyer_ui::BuyerScope store_name=view.store_name.clone()>
                             {move || {
-                                let path = location.pathname.get();
+                                let path = path.get();
                                 // Cada página con su nombre en la pestaña y
                                 // en el historial: «Contacto · Casa Alma».
                                 let title = match view.doc.page_index(&path) {
