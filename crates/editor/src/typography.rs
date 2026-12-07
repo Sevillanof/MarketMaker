@@ -340,7 +340,7 @@ pub(crate) fn BlockTypography(id: String) -> impl IntoView {
                         view! {
                             <button
                                 type="button"
-                                class=move || format!("{} join-item flex-1 px-1", choice_class(active()))
+                                class=move || format!("{} join-item flex-1 whitespace-nowrap px-0.5 text-xs", choice_class(active()))
                                 aria-pressed=move || active().to_string()
                                 on:click=move |_| set(Box::new(move |s| s.size = (*id).into()))
                             >{*name}</button>

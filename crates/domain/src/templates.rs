@@ -363,9 +363,11 @@ fn example_store(name: &str, v: &Variant) -> PageDoc {
             .look(v.faq, "")],
             vec![block(Widget::Footer(FooterProps {
                 brand: String::new(),
-                description: format!(
-                    "Objetos para disfrutar lo cotidiano. Una tienda hecha para vos, {name}."
-                ),
+                description: if name.trim().is_empty() {
+                    "Objetos para disfrutar lo cotidiano. Una tienda hecha para vos.".to_string()
+                } else {
+                    format!("Objetos para disfrutar lo cotidiano. Una tienda hecha para vos, {name}.")
+                },
                 links: vec![
                     LinkItem {
                         label: s("Explorar"),
