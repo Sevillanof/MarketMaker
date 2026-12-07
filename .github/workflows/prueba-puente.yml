@@ -10,6 +10,10 @@ on:
       - crates/web/src/dev.rs
       - crates/editor/src/canvas.rs
       - crates/grid/**
+      - style/**
+      - crates/ui/**
+      - crates/widgets/**
+      - crates/web/src/motion.rs
   workflow_dispatch:
 
 permissions:
@@ -61,6 +65,9 @@ jobs:
         run: |
           cargo run -q -p domain --example widgets_json > /tmp/widgets.json
           WIDGETS_JSON=/tmp/widgets.json NODE_PATH=/tmp/pw/node_modules node .github/prueba-puente/tamanos.cjs
+      - name: Las animaciones no cambian el diseño
+        # Falla si alguna pantalla difiere entre con y sin movimiento.
+        run: WIDGETS_JSON=/tmp/widgets.json NODE_PATH=/tmp/pw/node_modules node .github/prueba-puente/movimiento.cjs
       - name: Subir capturas del editor a la rama tamanos-puente
         # Los artefactos no se pueden bajar desde todos lados; una rama sí.
         if: always()
@@ -118,6 +125,8 @@ jobs:
         run: |
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.52 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           cd "$GITHUB_WORKSPACE" && NODE_PATH=/tmp/pw/node_modules node .github/prueba-puente/dev.cjs
+      - name: Las animaciones no cambian los widgets
+        run: DEV=1 NODE_PATH=/tmp/pw/node_modules node .github/prueba-puente/movimiento.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

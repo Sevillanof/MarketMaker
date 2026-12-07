@@ -510,9 +510,7 @@ dialog .mk-grid,
   cursor: grab;
   transition:
     left 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
-    top 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
-    width 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
-    height 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+    top 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   animation: mk-enter 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* El contenido del bloque recibe el puntero (hover, rueda, controles) pero
@@ -666,9 +664,7 @@ dialog .mk-grid,
 .mk-anode.mk-moving {
   z-index: 40;
   cursor: grabbing;
-  transition:
-    width 0.16s ease,
-    height 0.16s ease;
+  transition: none;
   animation: none;
 }
 .mk-anode.mk-moving > .mk-anode-box {
@@ -1212,15 +1208,6 @@ dialog.mk-cart {
 dialog.mk-cart::backdrop {
   background: rgb(17 24 39 / 0.42);
 }
-@media (prefers-reduced-motion: no-preference) {
-  dialog.mk-cart[open] {
-    animation: mk-cart-in 0.2s ease-out;
-  }
-}
-@keyframes mk-cart-in {
-  from { transform: translateX(100%); }
-}
-
 /* Cajón de la cuenta del comprador (ver `web::buyer_ui`): como el del carrito
    en pantallas grandes; en celular sube desde abajo, como una hoja. */
 @media (max-width: 639px) {
@@ -1234,15 +1221,6 @@ dialog.mk-cart::backdrop {
     box-shadow: 0 -8px 30px rgb(0 0 0 / 0.15);
   }
 }
-@media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
-  dialog.mk-cart.mk-acct[open] {
-    animation: mk-acct-in 0.2s ease-out;
-  }
-}
-@keyframes mk-acct-in {
-  from { transform: translateY(100%); }
-}
-
 /* Menú de un bloque del editor (ver `canvas.rs`): se abre debajo del botón
    ⋯, alineado a su borde derecho, y se da vuelta si no entra. Sin anchor
    positioning, el script deja la posición del botón en variables. */
@@ -2289,9 +2267,6 @@ dialog.mk-sheet::backdrop {
 }
 @media (min-width: 640px) {
   dialog.mk-sheet { display: none; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  dialog.mk-sheet[open] { animation: mk-acct-in 0.2s ease-out; }
 }
 
 /* Formas de abrir la ficha (ver `widgets::ProductDialog`): ventana al
@@ -4101,5 +4076,211 @@ body:has(dialog[open]) .mk-cart-bar { display: none; }
   .mk-co-steps button::after, .nw-foot-link::after, .mk-fav::after {
     content: ""; position: absolute; inset: 50% auto auto 50%;
     width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
+  }
+}
+
+/* ===========================================================================
+   Movimiento. Todo lo que se anima en la app se define acá, sobre las clases
+   base (daisyUI, etiquetas) o sobre estas clases compartidas:
+     .mk-row         renglón de una lista (aparece)
+     .mk-panel-in    panel o contenido que reemplaza a otro
+     .mk-page-in     marco cuyo hijo es la página (cambia con cada una)
+     .mk-bump        contador que cambió (ver `ui::Bump`)
+   La regla que manda: una animación nunca cambia el diseño. La caja tiene su
+   tamaño final desde el primer cuadro: solo se animan opacidad, colores,
+   sombra y translate/scale (nunca ancho, alto, relleno ni letra), no se
+   superponen fotos de dos diseños (View Transitions solo para colores) y en
+   reposo no queda ningún translate ni scale. 120 a 260 ms, lo que se mueve va
+   dentro de `no-preference` y un contenedor nunca arranca en opacidad 0. Lo
+   controla `.github/prueba-puente/movimiento.cjs`.
+   =========================================================================== */
+:root {
+  --mk-quick: 120ms;
+  --mk-base: 180ms;
+  --mk-slow: 260ms;
+  --mk-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Estados (hover, foco, elegido, error, desactivado): cambian de a poco.
+   Va en la capa `base`: la transición propia de un componente o de una
+   utilidad le gana. */
+@layer base {
+  :where(a, button, summary, label, tr, input, select, textarea, [role="tab"], [role="button"],
+    .btn, .tab, .badge, .card, .input, .select, .textarea, .link, .menu li > *):where(:not(.toggle, .checkbox, .radio, .collapse, .modal, .swap)) {
+    transition-property: color, background-color, border-color, outline-color, box-shadow,
+      text-decoration-color, fill, stroke, opacity, translate, scale;
+    transition-duration: var(--mk-quick);
+    transition-timing-function: ease-out;
+  }
+}
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--mk-base);
+  animation-timing-function: ease;
+}
+/* Mientras funde, los toques siguen llegando a la página. */
+::view-transition {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Anclas de la misma página: el desplazamiento se ve. */
+  html:has(a[href^="#"]) {
+    scroll-behavior: smooth;
+  }
+
+  /* Al apretar, el botón cede. */
+  :where(.btn:not(:disabled, .btn-disabled)):active {
+    scale: 0.97;
+  }
+  /* Tarjetas que se tocan: se levantan apenas. */
+  :where(a.card, button.card):hover {
+    translate: 0 -2px;
+  }
+
+  /* Lo que aparece: la página nueva, renglones, paneles, avisos y errores.
+     Solo se funden, en su lugar y con su tamaño final. */
+  main > *,
+  .mk-page-in > *,
+  .mk-row,
+  .mk-panel-in,
+  :where(.alert, .text-error, .validator-hint) {
+    transition-property: opacity, color, background-color, border-color;
+    transition-duration: var(--mk-base);
+    transition-timing-function: var(--mk-ease);
+  }
+  @starting-style {
+    main > *,
+    .mk-page-in > *,
+    .mk-panel-in {
+      opacity: 0.35;
+    }
+    .mk-row,
+    :where(.alert, .text-error, .validator-hint) {
+      opacity: 0.2;
+    }
+  }
+  /* El indicador de «cargando» de un botón. */
+  .loading {
+    transition-property: opacity, scale;
+    transition-duration: var(--mk-base);
+  }
+  @starting-style {
+    .loading {
+      opacity: 0;
+      scale: 0.4;
+    }
+  }
+  .mk-bump {
+    animation: mk-bump var(--mk-slow) var(--mk-ease);
+  }
+  /* Cajones y hojas: entran y salen deslizando, el fondo se funde. Donde no
+     hay `overlay` (Safari, Firefox) la salida es inmediata. */
+  dialog:is(.mk-cart, .mk-sheet) {
+    translate: 100% 0;
+    transition-property: translate, overlay, display;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+  dialog:is(.mk-cart, .mk-sheet)[open] {
+    translate: none;
+  }
+  dialog.mk-sheet {
+    translate: 0 100%;
+  }
+  @media (max-width: 639px) {
+    dialog.mk-cart.mk-acct {
+      translate: 0 100%;
+    }
+    dialog.mk-cart.mk-acct[open] {
+      translate: none;
+    }
+  }
+  @starting-style {
+    dialog.mk-cart[open] {
+      translate: 100% 0;
+    }
+    dialog.mk-sheet[open] {
+      translate: 0 100%;
+    }
+    @media (max-width: 639px) {
+      dialog.mk-cart.mk-acct[open] {
+        translate: 0 100%;
+      }
+    }
+  }
+  dialog:is(.mk-cart, .mk-sheet)::backdrop {
+    opacity: 0;
+    transition-property: opacity, overlay, display;
+    transition-duration: 0.22s;
+    transition-behavior: allow-discrete;
+  }
+  dialog:is(.mk-cart, .mk-sheet)[open]::backdrop {
+    opacity: 1;
+  }
+  @starting-style {
+    dialog:is(.mk-cart, .mk-sheet)[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  /* Menús y paletas flotantes (`popover`). */
+  :is(.mk-navpop, .mk-bellpanel, .mk-pmenu, .mk-imp-menu, .mk-menu, .mk-colorpop, .mk-sheetpop) {
+    opacity: 0;
+    translate: 0 -6px;
+    transition-property: opacity, translate, overlay, display;
+    transition-duration: var(--mk-base);
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+  :is(.mk-navpop, .mk-bellpanel, .mk-pmenu, .mk-imp-menu, .mk-menu, .mk-colorpop, .mk-sheetpop):popover-open {
+    opacity: 1;
+    translate: none;
+  }
+  @starting-style {
+    :is(.mk-navpop, .mk-bellpanel, .mk-pmenu, .mk-imp-menu, .mk-menu, .mk-colorpop, .mk-sheetpop):popover-open {
+      opacity: 0;
+      translate: 0 -6px;
+    }
+  }
+
+  /* Secciones plegables (`details`): lo de adentro aparece fundido, ya con
+     su alto. daisyUI ya anima `collapse` y `dropdown`. */
+  details:not(.collapse, .dropdown)::details-content {
+    opacity: 0;
+    transition: opacity var(--mk-base) ease-out;
+  }
+  details:not(.collapse, .dropdown)[open]::details-content {
+    opacity: 1;
+  }
+
+  /* Avisos de abajo: suben al llegar y bajan al irse (`data-leaving`). */
+  .mk-cart-bar,
+  .mk-undo {
+    transition-property: opacity, translate;
+    transition-duration: 0.22s;
+  }
+  .mk-cart-bar[data-leaving] {
+    translate: 0 100%;
+  }
+  .mk-undo[data-leaving] {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+  @starting-style {
+    .mk-cart-bar {
+      translate: 0 100%;
+    }
+    .mk-undo {
+      opacity: 0;
+      translate: 0 0.5rem;
+    }
+  }
+}
+@keyframes mk-bump {
+  from {
+    opacity: 0.15;
   }
 }

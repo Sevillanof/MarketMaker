@@ -624,3 +624,7 @@
 @container nw (max-width:300px) {
   .mk-m1 .nw-products .nw-product { grid-template-columns:minmax(0,1fr); gap:10px; }
 }
+/* Paginación de la cuadrícula: la flecha apagada (primera o última página) sigue legible
+   también en los temas oscuros; daisyUI la dejaba casi del color del fondo. */
+.mk-pager .btn:disabled, .mk-pager .btn[disabled] { color: inherit; opacity: .5; background: transparent; border-color: transparent; }
+.mk-pager .btn-ghost:not(:disabled) { color: inherit; }

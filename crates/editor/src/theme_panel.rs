@@ -315,7 +315,7 @@ fn Themes() -> impl IntoView {
     };
     let set_dark = move |dark: bool| {
         let native = theme.with_untracked(|t| theme_base(t).dark);
-        ui.edit_alt.set(dark != native);
+        ui::fade_colors(move || ui.edit_alt.set(dark != native));
     };
     let rows: [(&'static str, &'static str); 4] = [
         ("base-100", "Fondo"),

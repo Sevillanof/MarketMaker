@@ -19,6 +19,8 @@
     '#mkbug-fab:focus-visible{outline:3px solid #818cf8;outline-offset:2px}#mkbug-fab[disabled]{opacity:.7;cursor:progress}' +
     '#mkbug-fab svg{width:18px;height:18px;flex:none}' +
     '@media (min-width:640px){body:has(.mk-help) #mkbug-fab{left:auto;right:16px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 71px)}}' +
+    // En el editor, en la columna de herramientas de la izquierda (vacía), para no tapar el panel de ajustes.
+    '@media (min-width:640px){body:has(.mk-help-ed) #mkbug-fab{right:auto;left:calc((4.5rem - 2.75rem) / 2)}}' +
     '@media (max-width:639px){#mkbug-fab{left:auto;right:16px;bottom:max(84px,env(safe-area-inset-bottom))}' +
     // En el celular, con una ventana abierta (ficha, pago), el cartel de favoritos o
     // un campo en uso, el botón se esconde: tapaba los campos y la flecha de las listas.

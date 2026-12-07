@@ -6,6 +6,9 @@
 //! recuerda en su navegador, separada por tienda (por dirección), y no toca
 //! el documento ni el borrador del comerciante.
 //!
+//! El script cambia solo el texto del nodo que ya está: `textContent` borraría
+//! el comentario que Leptos usa para hidratar y la tienda quedaría muerta.
+//!
 //! Un script chico va como primer hijo de `.mk-store`: aplica la elección
 //! antes del primer pintado (así no parpadea) y escucha los botones
 //! `[data-mk-mode]`. La variante opuesta es una regla CSS con
@@ -60,8 +63,8 @@ pub fn ModeFloat() -> impl IntoView {
 const SCRIPT: &str = r#"(function(){var s=document.currentScript&&document.currentScript.parentElement;if(!s)return;var nd=__ND__,k='mk-mode:'+location.hostname;
 function get(){try{return localStorage.getItem(k)}catch(e){return null}}
 function dark(){return s.dataset.mode==='alt'?!nd:nd}
-function ui(){var d=dark();document.querySelectorAll('[data-mk-mode]').forEach(function(b){var t=d?'Cambiar a modo claro':'Cambiar a modo oscuro';b.setAttribute('aria-pressed',String(d));b.setAttribute('aria-label',t);b.title=t;var i=b.querySelector('[data-mk-mode-icon]');if(i)i.textContent=d?'☀':'☾';var x=b.querySelector('[data-mk-mode-text]');if(x)x.textContent=d?'Modo claro':'Modo oscuro'})}
+function ui(){var d=dark();document.querySelectorAll('[data-mk-mode]').forEach(function(b){var t=d?'Cambiar a modo claro':'Cambiar a modo oscuro';b.setAttribute('aria-pressed',String(d));b.setAttribute('aria-label',t);b.title=t;var i=b.querySelector('[data-mk-mode-icon]');if(i&&i.firstChild)i.firstChild.nodeValue=d?'☀':'☾';var x=b.querySelector('[data-mk-mode-text]');if(x&&x.firstChild)x.firstChild.nodeValue=d?'Modo claro':'Modo oscuro'})}
 function note(){var n=document.createElement('div');n.className='mk-modenote';n.setAttribute('role','status');n.textContent='No pudimos recordar tu elección en este navegador.';s.appendChild(n);setTimeout(function(){n.remove()},4000)}
 var c=get();s.dataset.mode=(c==='dark'||c==='light')&&((c==='dark')!==nd)?'alt':'orig';
-if(!window.__mkMode){window.__mkMode=1;document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-mk-mode]');if(!b||b.disabled)return;var d=!dark();s.dataset.mode=d===nd?'orig':'alt';ui();try{localStorage.setItem(k,d?'dark':'light')}catch(x){note()}})}
+if(!window.__mkMode){window.__mkMode=1;document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-mk-mode]');if(!b||b.disabled)return;var d=!dark();var set=function(){s.dataset.mode=d===nd?'orig':'alt';ui();try{localStorage.setItem(k,d?'dark':'light')}catch(x){note()}};window.mkFade?mkFade().then(set):set()})}
 document.addEventListener('DOMContentLoaded',ui);ui()})();"#;
