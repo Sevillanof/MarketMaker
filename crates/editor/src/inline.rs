@@ -313,6 +313,9 @@ pub(crate) fn InlineEditor(edit: RwSignal<Option<InlineEdit>>) -> impl IntoView 
             // propio no: la primera tecla lo borraría todo. El cursor va al final.
             request_animation_frame(move || {
                 _ = el.focus();
+                // Ya con el texto puesto, para que un título largo que baja
+                // de renglón se vea entero y no solo su última línea.
+                grow(&el);
                 let v = el.value();
                 if domain::is_placeholder(&v) {
                     el.select();

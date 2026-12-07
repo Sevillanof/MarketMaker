@@ -1649,7 +1649,7 @@ pub fn Editor(initial: PageView, save: SaveAction, publish: PublishAction) -> im
             <div class="flex min-h-0 flex-1">
                 {move || (!ui.preview.get()).then(|| view! { <rail::Rail/> })}
                 {view! { <Canvas products welcome/> }.into_any()}
-                {move || (!ui.preview.get()).then(|| view! { <Inspector products/> })}
+                {move || (!ui.preview.get() && !ui.phone.get()).then(|| view! { <Inspector products/> })}
             </div>
             {view! { <Notices status save_now/> }.into_any()}
             <div class="sr-only" role="status" aria-live="polite">{move || ui.announce.get()}</div>
