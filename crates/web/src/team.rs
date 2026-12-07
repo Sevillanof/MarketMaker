@@ -242,6 +242,7 @@ pub async fn send_team_invitation(
         &tenant.name,
         has_account,
         &words,
+        &crate::email::inviter_line(&me.name, &me.email),
     ))
     .await
     {

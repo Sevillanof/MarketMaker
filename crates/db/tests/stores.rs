@@ -165,3 +165,46 @@ async fn deleting_an_account_takes_only_the_stores_it_owns_alone(pool: PgPool) {
     assert!(get_tenant_by_slug(&pool, "ana").await.unwrap().is_none());
     assert!(get_tenant_by_slug(&pool, "juntos").await.unwrap().is_some());
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn an_old_address_stays_reserved_for_its_owner_for_90_days(pool: PgPool) {
+    let ana = user(&pool, "ana@correo.com").await;
+    let beto = user(&pool, "beto@correo.com").await;
+    assert!(create_store(&pool, "Ana", "ana", ana, "demo", &starter("x"))
+        .await
+        .unwrap());
+    let t = get_tenant_by_slug(&pool, "ana").await.unwrap().unwrap();
+
+    // Al cambiar la dirección, la vieja queda reservada: otra persona no la toma.
+    assert!(rename_store(&pool, t.id, "ana-deco").await.unwrap());
+    assert!(slug_taken(&pool, "ana").await.unwrap());
+    assert!(!create_store(&pool, "Beto", "ana", beto, "demo", &starter("x"))
+        .await
+        .unwrap());
+    // Su dueña sí puede volver a usarla.
+    assert!(rename_store(&pool, t.id, "ana").await.unwrap());
+
+    // Lo mismo al borrar la tienda.
+    delete_store(&pool, t.id).await.unwrap();
+    assert!(!create_store(&pool, "Beto", "ana", beto, "demo", &starter("x"))
+        .await
+        .unwrap());
+    assert!(create_store(&pool, "Ana otra vez", "ana", ana, "demo", &starter("x"))
+        .await
+        .unwrap());
+
+    // Pasados los 90 días, cualquiera puede tomarla.
+    sqlx::query("UPDATE reserved_slugs SET until = now() - interval '1 day'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let t2 = get_tenant_by_slug(&pool, "ana").await.unwrap().unwrap();
+    delete_store(&pool, t2.id).await.unwrap();
+    sqlx::query("UPDATE reserved_slugs SET until = now() - interval '1 day'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(create_store(&pool, "Beto", "ana", beto, "demo", &starter("x"))
+        .await
+        .unwrap());
+}

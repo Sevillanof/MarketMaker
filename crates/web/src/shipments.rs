@@ -209,12 +209,11 @@ pub async fn refresh(pool: &db::Pool, tenant: Uuid, orders: &[Order]) -> usize {
             if let Ok(Some((name, slug))) = db::mp::name_and_slug(pool, tenant).await {
                 let mut o = o.clone();
                 o.shipment = Some(new.clone());
-                crate::email::send(crate::email::shipped_to_buyer(
-                    &name,
-                    &slug,
-                    &o,
-                    &new.tracking,
-                ));
+                crate::email::send_for_store(
+                    pool,
+                    tenant,
+                    crate::email::shipped_to_buyer(&name, &slug, &o, &new.tracking),
+                );
             }
         }
     }

@@ -115,6 +115,34 @@ pub fn send_attached(email: Email, files: Vec<Attachment>) {
 }
 
 pub async fn deliver_attached(email: &Email, files: &[Attachment]) -> Result<(), String> {
+    deliver_full(email, files, None).await
+}
+
+/// Como [`send`], para un email al comprador: si la tienda cargó un email de
+/// contacto, "Responder" le escribe a la tienda (y no a MarketMaker).
+pub fn send_for_store(pool: &db::Pool, tenant: uuid::Uuid, email: Email) {
+    let pool = pool.clone();
+    tokio::spawn(async move {
+        let reply_to = db::auth::store_info(&pool, tenant)
+            .await
+            .ok()
+            .map(|i| i.email)
+            .filter(|e| domain::normalize_email(e).is_some());
+        if let Err(e) = deliver_full(&email, &[], reply_to.as_deref()).await {
+            leptos::logging::log!(
+                "Email \"{}\" a {}: no se pudo mandar: {e}",
+                email.subject,
+                email.to.join(", ")
+            );
+        }
+    });
+}
+
+async fn deliver_full(
+    email: &Email,
+    files: &[Attachment],
+    reply_to: Option<&str>,
+) -> Result<(), String> {
     if email.to.is_empty() {
         return Ok(());
     }
@@ -135,6 +163,9 @@ pub async fn deliver_attached(email: &Email, files: &[Attachment]) -> Result<(),
         "html": email.html,
         "text": email.text,
     });
+    if let Some(r) = reply_to {
+        body["reply_to"] = r.into();
+    }
     if !files.is_empty() {
         body["attachments"] = files
             .iter()
@@ -214,24 +245,39 @@ fn esc(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// Marco común: una tarjeta blanca con el nombre de quien escribe arriba.
+/// Marco común de todos los emails: tarjeta blanca redondeada con el logo de
+/// MarketMaker arriba (los emails de una tienda llevan el nombre de la tienda
+/// con su inicial en el mismo lugar), igual que la invitación.
 fn frame(from: &str, body: &str) -> String {
+    let head = if from == "MarketMaker" {
+        r##"<td style="width:36px;height:36px;border-radius:10px;background:#4330d6;background-image:linear-gradient(135deg,#4330d6,#6a55f0);color:#ffffff;font-weight:800;font-size:20px;text-align:center">m</td><td style="padding-left:10px;font-weight:800;font-size:18px;color:#18181b">MarketMaker</td>"##
+            .to_string()
+    } else {
+        let initial: String = from.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
+        format!(
+            r##"<td style="width:36px;height:36px;border-radius:10px;background:#18181b;color:#ffffff;font-weight:800;font-size:18px;text-align:center">{}</td><td style="padding-left:10px;font-weight:800;font-size:18px;color:#18181b">{}</td>"##,
+            esc(&initial),
+            esc(from)
+        )
+    };
     format!(
-        r#"<!doctype html><html lang="es"><body style="margin:0;background:#f4f4f5;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#18181b">
-<div style="max-width:560px;margin:0 auto;padding:24px 16px">
-<p style="font-weight:700;font-size:18px;margin:0 0 12px">{}</p>
-<div style="background:#fff;border-radius:12px;padding:24px">{body}</div>
-<p style="color:#71717a;font-size:12px;margin:16px 0 0">Hecho con MarketMaker</p>
-</div></body></html>"#,
-        esc(from)
+        r#"<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head><body style="margin:0;background:#f4f4f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#18181b">
+<div style="max-width:560px;margin:0 auto;padding:28px 16px">
+<div style="background:#ffffff;border:1px solid #e4e4e7;border-radius:20px;padding:32px">
+<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 22px"><tr>{head}</tr></table>
+{body}
+</div>
+<p style="color:#71717a;font-size:12px;line-height:19px;margin:16px 0 0;text-align:center">Hecho con MarketMaker · mkr.com.ar</p>
+</div></body></html>"#
     )
 }
 
 fn button(href: &str, label: &str) -> String {
     format!(
-        r#"<p style="margin:20px 0 0"><a href="{}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px">{}</a></p>"#,
-        esc(href),
-        esc(label)
+        r#"<p style="margin:22px 0 0"><a href="{href}" style="display:block;background:#4330d6;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;text-align:center;padding:14px 20px;border-radius:12px">{label}</a></p>
+<p style="margin:12px 0 0;font-size:12px;line-height:18px;color:#71717a;word-break:break-all">Si el botón no se abre, copiá este enlace en tu navegador:<br>{href}</p>"#,
+        href = esc(href),
+        label = esc(label)
     )
 }
 
@@ -503,21 +549,59 @@ pub async fn order_emails(pool: &db::Pool, tenant: uuid::Uuid, order: uuid::Uuid
             .await
             .ok()
             .and_then(|i| i.whatsapp_url());
-        send(to_buyer(
-            &name,
-            &slug,
-            &o,
-            &d.pickup_address,
-            &transfer,
-            paid,
-            whatsapp.as_deref(),
-        ));
+        send_for_store(
+            pool,
+            tenant,
+            to_buyer(
+                &name,
+                &slug,
+                &o,
+                &d.pickup_address,
+                &transfer,
+                paid,
+                whatsapp.as_deref(),
+            ),
+        );
         send(to_owner(owners, &name, &slug, &o, paid));
         Ok::<_, String>(())
     }
     .await;
     if let Err(e) = r {
         leptos::logging::log!("Emails del pedido {order}: {e}");
+    }
+}
+
+/// Aviso de seguridad (sin códigos): algo delicado cambió en la cuenta o en
+/// una tienda. Lleva un botón para cambiar la contraseña si no fue la persona.
+pub fn security_notice(to: Vec<String>, title: &str, detail: &str) -> Email {
+    let url = format!("{}/entrar", app_url());
+    let html = frame(
+        "MarketMaker",
+        &format!(
+            r#"<h1 style="font-size:22px;line-height:28px;margin:0 0 8px">{}</h1>
+<p style="margin:0;color:#52525b">{}</p>
+<p style="margin:16px 0 0;color:#52525b">Si fuiste vos, no tenés que hacer nada. Si no fuiste vos, cambiá tu contraseña ahora:</p>{}"#,
+            esc(title),
+            esc(detail),
+            button(&url, "Entrar y cambiar mi contraseña")
+        ),
+    );
+    Email {
+        to,
+        subject: title.to_string(),
+        html,
+        text: format!(
+            "{title}\n\n{detail}\n\nSi fuiste vos, no tenés que hacer nada. Si no fuiste vos, cambiá tu contraseña ahora: {url}\n"
+        ),
+    }
+}
+
+/// Avisa a los dueños de la tienda (de fondo) que cambió algo delicado.
+pub async fn tell_owners_security(pool: &db::Pool, tenant: uuid::Uuid, title: &str, detail: &str) {
+    match db::mp::owner_emails(pool, tenant).await {
+        Ok(owners) if !owners.is_empty() => send(security_notice(owners, title, detail)),
+        Ok(_) => {}
+        Err(e) => leptos::logging::log!("Aviso de seguridad: no pudimos buscar a los dueños: {e}"),
     }
 }
 
@@ -635,6 +719,7 @@ pub fn invitation(to: &str, url: &str, words: &domain::InviteText) -> Email {
             "El enlace es personal y vence en {} días.",
             db::auth::INVITE_DAYS
         ),
+        None,
     )
 }
 
@@ -646,6 +731,7 @@ pub fn team_invitation(
     store: &str,
     has_account: bool,
     words: &domain::InviteText,
+    by: &str,
 ) -> Email {
     let fill = |t: &str| t.replace("{store}", store);
     let steps: Vec<(String, String)> = if has_account {
@@ -681,7 +767,19 @@ pub fn team_invitation(
         &button,
         "Tu enlace personal para sumarte al equipo.",
         &note,
+        Some(by),
     )
+}
+
+/// "Ana Pérez (ana@correo.com) te invitó a sumarte a su tienda." Es una línea
+/// fija: la persona que invita no la puede cambiar ni sacar.
+pub fn inviter_line(name: &str, email: &str) -> String {
+    let who = if name.trim().is_empty() {
+        email.to_string()
+    } else {
+        format!("{} ({email})", name.trim())
+    };
+    format!("{who} te invitó a sumarte a su equipo.")
 }
 
 fn invitation_with(
@@ -692,7 +790,13 @@ fn invitation_with(
     button: &str,
     preheader: &str,
     note: &str,
+    by: Option<&str>,
 ) -> Email {
+    // Línea fija de quien invita: el mensaje libre no puede sacarla.
+    let by_html = by
+        .map(|b| format!(r#"<p style="font-size:14px;line-height:21px;margin:0 0 14px;color:#18181b"><b>{}</b></p>"#, esc(b)))
+        .unwrap_or_default();
+    let by_text = by.map(|b| format!("{b}\n\n")).unwrap_or_default();
     let step = |n: usize, title: &str, text: &str| {
         format!(
             r#"<tr><td width="44" valign="top" style="padding:0 0 18px"><div style="width:30px;height:30px;line-height:30px;border-radius:15px;background:#eeebff;color:#4330d6;font-weight:700;font-size:14px;text-align:center">{n}</div></td><td valign="top" style="padding:0 0 18px"><div style="font-weight:700;font-size:15px;color:#18181b">{title}</div><div style="font-size:14px;line-height:21px;color:#52525b">{text}</div></td></tr>"#,
@@ -717,7 +821,7 @@ fn invitation_with(
 <div style="background:#ffffff;border:1px solid #e4e4e7;border-radius:20px;padding:36px">
 <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr><td style="width:36px;height:36px;border-radius:10px;background:#4330d6;background-image:linear-gradient(135deg,#4330d6,#6a55f0);color:#ffffff;font-weight:800;font-size:20px;text-align:center">m</td><td style="padding-left:10px;font-weight:800;font-size:18px;color:#18181b">MarketMaker</td></tr></table>
 <h1 style="font-size:28px;line-height:34px;font-weight:800;letter-spacing:-0.5px;margin:28px 0 10px;color:#18181b">{title}</h1>
-<p style="font-size:16px;line-height:24px;margin:0 0 26px;color:#52525b">{message}</p>
+{by_html}<p style="font-size:16px;line-height:24px;margin:0 0 26px;color:#52525b">{message}</p>
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse">{steps_html}</table>
 <a href="{href}" style="display:block;margin:8px 0 0;background:#4330d6;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;text-align:center;padding:15px 20px;border-radius:12px">{button}</a>
 <p style="font-size:13px;line-height:20px;margin:14px 0 0;color:#71717a;text-align:center">{note}</p>
@@ -725,6 +829,7 @@ fn invitation_with(
 <p style="font-size:12px;line-height:19px;margin:18px 0 0;color:#71717a;text-align:center">Si no esperabas esta invitación, podés ignorar este email.<br>MarketMaker · mkr.com.ar</p>
 </div></body></html>"#,
         preheader = esc(preheader),
+        by_html = by_html,
         button = esc(button),
         note = esc(note),
         href = esc(url),
@@ -736,8 +841,9 @@ fn invitation_with(
         subject: words.subject.clone(),
         html,
         text: format!(
-            "{title}\n\n{message}\n\n{steps_text}\n{button}:\n{url}\n\n{note}\n\nSi no esperabas esta invitación, podés ignorar este email.\nMarketMaker · mkr.com.ar\n",
+            "{title}\n\n{by_text}{message}\n\n{steps_text}\n{button}:\n{url}\n\n{note}\n\nSi no esperabas esta invitación, podés ignorar este email.\nMarketMaker · mkr.com.ar\n",
             title = words.title,
+            by_text = by_text,
             message = words.message,
             button = button,
             note = note,
@@ -1387,14 +1493,11 @@ pub async fn tell_cancelled(pool: &db::Pool, tenant: uuid::Uuid, o: Order, what:
     } else {
         String::new()
     };
-    send(notice_to_buyer(
-        what,
-        &name,
-        &slug,
-        &o,
-        whatsapp.as_deref(),
-        &transfer,
-    ));
+    send_for_store(
+        pool,
+        tenant,
+        notice_to_buyer(what, &name, &slug, &o, whatsapp.as_deref(), &transfer),
+    );
 }
 
 /// Al comprador que dejó su compra a medias: sus productos y un enlace para
@@ -1489,7 +1592,7 @@ pub async fn remind_carts(pool: &db::Pool) {
         let Ok(Some((name, slug))) = db::mp::name_and_slug(pool, tenant).await else {
             continue;
         };
-        send(cart_reminder(&name, &slug, &o));
+        send_for_store(pool, tenant, cart_reminder(&name, &slug, &o));
     }
 }
 

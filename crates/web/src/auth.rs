@@ -413,11 +413,25 @@ pub async fn check_password_link(email: String, code: String) -> Result<bool, Se
         .map_err(crate::server::internal)
 }
 
-/// Sale de la cuenta: cierra todas sus sesiones, la de la plataforma y las
-/// de cada tienda (cada dirección tiene su propia cookie). Así, en una
-/// computadora compartida, nadie queda con el editor abierto.
+/// Sale de la cuenta en este navegador. Las sesiones de los otros
+/// dispositivos siguen abiertas (para eso está [`sign_out_everywhere`]).
 #[server]
 pub async fn sign_out() -> Result<(), ServerFnError> {
+    if let Some(token) = session_token() {
+        db::auth::delete_session(&crate::server::pool()?, &token)
+            .await
+            .map_err(crate::server::internal)?;
+    }
+    clear_session_cookie();
+    Ok(())
+}
+
+/// Sale de la cuenta en todos los dispositivos: cierra todas sus sesiones, la
+/// de la plataforma y las de cada tienda (cada dirección tiene su propia
+/// cookie). Así, en una computadora compartida, nadie queda con el editor
+/// abierto.
+#[server]
+pub async fn sign_out_everywhere() -> Result<(), ServerFnError> {
     use crate::server::internal;
     if let Some(token) = session_token() {
         let pool = crate::server::pool()?;
@@ -440,7 +454,10 @@ pub async fn sign_out() -> Result<(), ServerFnError> {
 /// Borra la cuenta de quien entró y las tiendas de las que es la única
 /// dueña. Hay que escribir el email de la cuenta tal cual.
 #[server]
-pub async fn delete_my_account(typed: String) -> Result<Result<(), String>, ServerFnError> {
+pub async fn delete_my_account(
+    typed: String,
+    password: String,
+) -> Result<Result<(), String>, ServerFnError> {
     use crate::server::internal;
     let Some(user) = current_user().await? else {
         return Err(ServerFnError::new("Tenés que entrar con tu cuenta."));
@@ -454,6 +471,27 @@ pub async fn delete_my_account(typed: String) -> Result<Result<(), String>, Serv
         ));
     }
     let pool = crate::server::pool()?;
+    // Con contraseña, borrar la cuenta también la pide (una sesión ajena no
+    // alcanza). Las cuentas de antes sin contraseña solo confirman el email.
+    let account = db::auth::account_by_id(&pool, user.id)
+        .await
+        .map_err(internal)?;
+    if let Some(hash) = account.and_then(|a| a.password_hash) {
+        let tries = format!("del|{}", user.id);
+        if !crate::limits::allow(&tries, 8, std::time::Duration::from_secs(15 * 60)) {
+            return Ok(Err("Probaste muchas veces. Esperá unos minutos.".into()));
+        }
+        if password.chars().count() > domain::PASSWORD_MAX
+            || !blocking(move || db::auth::verify_password(&password, &hash)).await?
+        {
+            return Ok(Err("La contraseña no es correcta.".into()));
+        }
+    }
+    crate::email::send(crate::email::security_notice(
+        vec![user.email.clone()],
+        "Borraste tu cuenta de MarketMaker",
+        "Se borraron tu cuenta, tus fotos y las tiendas que eran solo tuyas.",
+    ));
     db::auth::delete_user(&pool, user.id)
         .await
         .map_err(internal)?;
@@ -465,6 +503,20 @@ pub async fn delete_my_account(typed: String) -> Result<Result<(), String>, Serv
 /// mismo email, antes de esperar [`db::auth::LOCK_MINUTES`].
 #[cfg(feature = "ssr")]
 const IP_PASSWORD_ATTEMPTS: usize = 8;
+
+/// Tarda lo mismo que comprobar una contraseña de verdad, para que el tiempo
+/// de respuesta no diga si un email tiene cuenta.
+#[cfg(feature = "ssr")]
+async fn waste_time(password: String) -> Result<(), ServerFnError> {
+    static DUMMY: std::sync::LazyLock<String> =
+        std::sync::LazyLock::new(|| db::auth::hash_password("no-es-una-cuenta"));
+    blocking(move || {
+        let password: String = password.chars().take(domain::PASSWORD_MAX).collect();
+        db::auth::verify_password(&password, &DUMMY)
+    })
+    .await
+    .map(|_| ())
+}
 
 /// Entrar con email y contraseña.
 #[server]
@@ -478,6 +530,7 @@ pub async fn sign_in(
         return Ok(PasswordSignIn::Wrong);
     };
     if !is_allowed(&email) || password.chars().count() > domain::PASSWORD_MAX {
+        waste_time(password).await?;
         return Ok(PasswordSignIn::Wrong);
     }
     // Las contraseñas equivocadas se cuentan por conexión y email: quien
@@ -498,6 +551,7 @@ pub async fn sign_in(
         .map_err(internal)?
     else {
         crate::limits::hit(&tries);
+        waste_time(password).await?;
         return Ok(PasswordSignIn::Wrong);
     };
     if account.locked_minutes > 0 {
@@ -583,6 +637,11 @@ pub async fn set_password_with_code(
             .await
             .map_err(internal)?;
     }
+    // Solo se avisa si la cuenta ya tenía contraseña (no al crearla).
+    let had_password = db::auth::account_by_id(&pool, user_id)
+        .await
+        .map_err(internal)?
+        .is_some_and(|a| a.password_hash.is_some());
     let hash = blocking(move || db::auth::hash_password(&password)).await?;
     db::auth::set_password_hash(&pool, user_id, &hash)
         .await
@@ -590,6 +649,13 @@ pub async fn set_password_with_code(
     db::auth::delete_other_sessions(&pool, user_id, None)
         .await
         .map_err(internal)?;
+    if had_password {
+        crate::email::send(crate::email::security_notice(
+            vec![email.clone()],
+            "Elegiste una contraseña nueva",
+            "La contraseña de tu cuenta de MarketMaker se cambió con el enlace que te mandamos.",
+        ));
+    }
     open_session(user_id).await?;
     Ok(SetPassword::In {
         next: domain::safe_next(&next),
@@ -698,5 +764,10 @@ pub async fn change_password(
     db::auth::delete_other_sessions(&pool, user.id, session_token().as_deref())
         .await
         .map_err(internal)?;
+    crate::email::send(crate::email::security_notice(
+        vec![user.email.clone()],
+        "Cambiaste tu contraseña",
+        "La contraseña de tu cuenta de MarketMaker se cambió desde Mi cuenta.",
+    ));
     Ok(PasswordChange::Done)
 }

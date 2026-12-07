@@ -37,9 +37,24 @@ pub async fn save_payment_options(
     if let Some(problem) = domain::tidy_payment_options(&mut options) {
         return Ok(Some(problem));
     }
-    db::orders::save_payment_options(&pool()?, tenant.id, &options)
+    let pool = pool()?;
+    let before = db::orders::payment_options(&pool, tenant.id)
         .await
         .map_err(internal)?;
+    db::orders::save_payment_options(&pool, tenant.id, &options)
+        .await
+        .map_err(internal)?;
+    // Cambiar a dónde van las transferencias es lo primero que haría quien
+    // se quedó con una sesión ajena: se le avisa al dueño.
+    if before.transfer_alias != options.transfer_alias || before.transfer_holder != options.transfer_holder {
+        crate::email::tell_owners_security(
+            &pool,
+            tenant.id,
+            &format!("Cambiaron los datos de cobro de {}", tenant.name),
+            "Se cambió el alias o el titular donde cobrás por transferencia.",
+        )
+        .await;
+    }
     Ok(None)
 }
 
@@ -66,7 +81,16 @@ pub async fn mp_connect(slug: String) -> Result<String, ServerFnError> {
 pub async fn mp_unlink(slug: String) -> Result<(), ServerFnError> {
     use crate::server::{internal, pool};
     let tenant = crate::products::server::require_store_min(&slug, "admin").await?;
-    db::mp::unlink(&pool()?, tenant.id).await.map_err(internal)
+    let pool = pool()?;
+    db::mp::unlink(&pool, tenant.id).await.map_err(internal)?;
+    crate::email::tell_owners_security(
+        &pool,
+        tenant.id,
+        &format!("Se desvinculó Mercado Pago de {}", tenant.name),
+        "La tienda dejó de cobrar con Mercado Pago.",
+    )
+    .await;
+    Ok(())
 }
 
 /// `/tienda/:slug/cobros`.
