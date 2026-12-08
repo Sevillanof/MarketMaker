@@ -229,6 +229,26 @@ async fn sessions_open_and_close(pool: PgPool) {
     delete_session(&pool, &token).await.unwrap();
     assert_eq!(session_user(&pool, &token).await.unwrap(), None);
 
+    // Una sesión recién usada no se vuelve a escribir; una con más de un día sí se renueva.
+    let t = create_session(&pool, user_id).await.unwrap();
+    let exp = |pool: PgPool, _t: String| async move {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT extract(epoch FROM expires_at)::bigint FROM sessions ORDER BY created_at DESC LIMIT 1",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    };
+    let before = exp(pool.clone(), t.clone()).await;
+    session_user(&pool, &t).await.unwrap().unwrap();
+    assert_eq!(exp(pool.clone(), t.clone()).await, before);
+    sqlx::query("UPDATE sessions SET expires_at = now() + interval '10 days'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    session_user(&pool, &t).await.unwrap().unwrap();
+    assert!(exp(pool.clone(), t.clone()).await > before - 5);
+
     // Una sesión muy vieja se termina aunque se haya usado todos los días.
     let old = create_session(&pool, user_id).await.unwrap();
     sqlx::query("UPDATE sessions SET created_at = now() - make_interval(days => $1)")

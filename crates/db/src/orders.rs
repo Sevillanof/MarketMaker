@@ -398,6 +398,15 @@ pub async fn get(pool: &PgPool, tenant: Uuid, id: Uuid) -> sqlx::Result<Option<O
     Ok(row.map(Into::into))
 }
 
+/// Varios pedidos de una vez (los que existan), en una sola consulta.
+pub async fn get_many(pool: &PgPool, ids: &[Uuid]) -> sqlx::Result<Vec<(Uuid, Order)>> {
+    let rows = sqlx::query_as::<_, OrderRow>(select!("WHERE id = ANY($1)"))
+        .bind(ids)
+        .fetch_all(pool)
+        .await?;
+    Ok(rows.into_iter().map(|r| (r.id, r.into())).collect())
+}
+
 /// Los pedidos de la tienda, el más nuevo primero.
 pub async fn list(pool: &PgPool, tenant: Uuid) -> sqlx::Result<Vec<Order>> {
     let rows = sqlx::query_as::<_, OrderRow>(select!(

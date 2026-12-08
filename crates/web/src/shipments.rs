@@ -249,9 +249,18 @@ pub async fn track_loop(pool: db::Pool) {
             }
         };
         let mut by_tenant: std::collections::BTreeMap<Uuid, Vec<Order>> = Default::default();
-        for (tenant, order) in pending {
-            if let Ok(Some(o)) = db::orders::get(&pool, tenant, order).await {
-                by_tenant.entry(tenant).or_default().push(o);
+        // Todos los pedidos en una sola consulta, no una por pedido.
+        let tenants: std::collections::HashMap<Uuid, Uuid> =
+            pending.iter().map(|(t, o)| (*o, *t)).collect();
+        let ids: Vec<Uuid> = pending.iter().map(|(_, o)| *o).collect();
+        for chunk in ids.chunks(500) {
+            let Ok(found) = db::orders::get_many(&pool, chunk).await else {
+                continue;
+            };
+            for (id, o) in found {
+                if let Some(t) = tenants.get(&id) {
+                    by_tenant.entry(*t).or_default().push(o);
+                }
             }
         }
         for (tenant, orders) in by_tenant {
