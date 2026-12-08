@@ -70,8 +70,10 @@ jobs:
           cd "$GITHUB_WORKSPACE/app" && cp ../herramientas/.github/prueba-puente/paginacion.* .github/prueba-puente/ 2>/dev/null || { mkdir -p .github/prueba-puente && cp ../herramientas/.github/prueba-puente/paginacion.* .github/prueba-puente/; }
           NODE_PATH=/tmp/pw/node_modules node .github/prueba-puente/paginacion.cjs
       - name: Subir a la rama paginacion-${{ matrix.etiqueta }}
+        if: always()
         working-directory: app
         run: |
+          ls capturas-pag/*.png >/dev/null 2>&1 || exit 0
           git config user.name "Sevillanof"; git config user.email "79455847+Sevillanof@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           git checkout --orphan paginacion-${{ matrix.etiqueta }} && git rm -rf --cached . -q

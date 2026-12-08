@@ -23,7 +23,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await p.waitForTimeout(1000);
     m = fs.readFileSync('server.log', 'utf8').match(/Enlace para elegir contraseña de \S+: (\S+)/);
   }
-  if (!m) { console.log(fs.readFileSync('server.log', 'utf8').slice(-1500)); await p.screenshot({ path: `${OUT}/error.png` }); throw new Error('no llegó el enlace'); }
+  if (!m) { console.log('TEXTO', (await p.locator('body').innerText()).slice(0, 800)); console.log('URL', p.url()); console.log(fs.readFileSync('server.log', 'utf8').slice(-1500)); await p.screenshot({ path: `${OUT}/error.png` }); throw new Error('no llegó el enlace'); }
   await go(m[1].replace(/^https?:\/\/[^/]+/, BASE));
   await p.getByLabel('Tu nombre').fill('Prueba');
   await p.getByLabel('Contraseña nueva').fill('Clave-de-prueba-123');
