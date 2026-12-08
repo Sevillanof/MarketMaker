@@ -39,7 +39,10 @@ async function medir(browser, nombre, url, { espera = '__mkReady', celular = fal
   await p.goto(url, { waitUntil: 'commit', timeout: 120000 });
   await p.waitForFunction(() => window.__mkReady === true, null, { timeout: 120000 }).catch(() => {});
   const listo = Date.now() - t0;
-  await p.waitForTimeout(1500);
+  // Se espera a que no lleguen más pedidos (4 s seguidos, máximo 60 s): lo que se
+  // baja aparte (compra, cuenta…) llega después de que el programa arranca.
+  let quieto = 0, vistos = st.n;
+  for (let i = 0; i < 60 && quieto < 4; i++) { await p.waitForTimeout(1000); if (st.n === vistos) quieto++; else { quieto = 0; vistos = st.n; } }
   rows.push({ nombre, pedidos: st.n, kb: Math.round(st.bytes / 1024), wasmKb: Math.round(st.wasm / 1024), segundos: +(listo / 1000).toFixed(1) });
   log(`${nombre}: ${st.n} pedidos, ${Math.round(st.bytes / 1024)} KB, andando a los ${(listo / 1000).toFixed(1)} s`);
   fs.writeFileSync(`${OUT}/descarga-${nombre.replace(/\W+/g, '_')}.json`, JSON.stringify(st.urls, null, 1));
@@ -93,7 +96,13 @@ async function medir(browser, nombre, url, { espera = '__mkReady', celular = fal
   await q.waitForFunction(() => window.__mkReady === true && window.agent && document.body.innerText.includes('Diseño'), null, { timeout: 120000 }).catch(() => {});
   log(`panel inicio: ${st.n} pedidos, ${Math.round(st.bytes / 1024)} KB, a los ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   rows.push({ nombre: 'panel inicio', pedidos: st.n, kb: Math.round(st.bytes / 1024), wasmKb: Math.round(st.wasm / 1024), segundos: +((Date.now() - t0) / 1000).toFixed(1) });
-  await q.waitForTimeout(8000); // el tiempo que alguien tarda en mirar el panel
+  // Alguien mira el panel un rato: se espera a que el navegador termine de bajar
+  // lo que haya pedido por adelantado (hasta 4 s sin pedidos nuevos, máximo 90 s).
+  const panelN = st.n, panelKb = st.bytes;
+  let quieto = 0, vistos = st.n;
+  for (let i = 0; i < 90 && quieto < 4; i++) { await q.waitForTimeout(1000); if (st.n === vistos) quieto++; else { quieto = 0; vistos = st.n; } }
+  rows.push({ nombre: 'panel: bajado por adelantado', pedidos: st.n - panelN, kb: Math.round((st.bytes - panelKb) / 1024), wasmKb: 0, segundos: 0 });
+  log(`panel: bajado por adelantado ${st.n - panelN} pedidos, ${Math.round((st.bytes - panelKb) / 1024)} KB`);
   const antes = { n: st.n, bytes: st.bytes, wasm: st.wasm };
   t0 = Date.now();
   await q.evaluate(() => agent.act({ steps: [{ ref: 'DiseñoAbre el editor', action: 'click' }] })).catch(() => {});
