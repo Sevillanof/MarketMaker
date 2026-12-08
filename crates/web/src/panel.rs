@@ -96,11 +96,7 @@ pub async fn load_store_overview(slug: String) -> Result<Option<StoreOverview>, 
     let user = crate::auth::current_user().await?;
     let is_editor = match user {
         Some(u) => {
-            db::auth::role_in(&pool, tenant.id, u.id)
-                .await
-                .map_err(internal)?
-                .as_deref()
-                == Some("editor")
+            crate::auth::role_of(tenant.id, u.id).await?.as_deref() == Some("editor")
         }
         None => false,
     };
@@ -143,6 +139,9 @@ pub async fn load_store_overview(slug: String) -> Result<Option<StoreOverview>, 
     let options = db::orders::payment_options(&pool, tenant.id)
         .await
         .map_err(internal)?;
+    let stock = db::products::stock_summary(&pool, tenant.id, domain::FEW_LEFT as i32)
+        .await
+        .map_err(internal)?;
     Ok(Some(StoreOverview {
         url: crate::stores::store_url(&tenant.slug),
         name: tenant.name,
@@ -152,15 +151,9 @@ pub async fn load_store_overview(slug: String) -> Result<Option<StoreOverview>, 
         to_prepare: sums.to_prepare,
         month_orders: sums.month_orders,
         month_cents: sums.month_cents,
-        products: db::products::count_real_visible(&pool, tenant.id)
-            .await
-            .map_err(internal)?,
-        examples: db::products::count_examples(&pool, tenant.id)
-            .await
-            .map_err(internal)?,
-        out_of_stock: db::products::out_of_stock(&pool, tenant.id)
-            .await
-            .map_err(internal)?,
+        products: stock.visible,
+        examples: stock.examples,
+        out_of_stock: stock.out_of_stock,
         delivery_ready: (delivery.pickup_enabled || delivery.shipping_enabled)
             && db::orders::delivery_set(&pool, tenant.id)
                 .await
@@ -171,16 +164,12 @@ pub async fn load_store_overview(slug: String) -> Result<Option<StoreOverview>, 
             .await
             .map_err(internal)?,
         restricted: false,
-        low_stock: db::products::low_stock(&pool, tenant.id, domain::FEW_LEFT as i32)
-            .await
-            .map_err(internal)?,
+        low_stock: stock.low_stock,
         week: {
             let sales = db::orders::week_sales(&pool, tenant.id)
                 .await
                 .map_err(internal)?;
-            let (visits, carts) = db::analytics::store_week(&pool, &slug)
-                .await
-                .map_err(internal)?;
+            let (visits, carts) = week_funnel(&pool, &slug).await.map_err(internal)?;
             domain::WeekStats {
                 weekdays: sales.iter().map(|(d, _)| *d as u8).collect(),
                 sales: sales.iter().map(|(_, c)| *c).collect(),
@@ -208,9 +197,8 @@ pub async fn store_feed(slug: String) -> Result<Vec<domain::FeedEvent>, ServerFn
     };
     let pool = pool()?;
     let can_sell = match crate::auth::current_user().await? {
-        Some(u) => db::auth::role_in(&pool, tenant.id, u.id)
-            .await
-            .map_err(internal)?
+        Some(u) => crate::auth::role_of(tenant.id, u.id)
+            .await?
             .is_some_and(|r| domain::role_rank(&r) >= domain::role_rank("admin")),
         None => false,
     };
@@ -1273,4 +1261,30 @@ fn EditorHome(o: StoreOverview) -> impl IntoView {
             </div>
         </div>
     }
+}
+
+/// Visitas de la semana y carritos, guardados unos minutos: recorrer los
+/// eventos de la semana en cada apertura del Inicio no hace falta, el número
+/// no cambia de golpe.
+#[cfg(feature = "ssr")]
+async fn week_funnel(pool: &db::Pool, slug: &str) -> Result<(i64, i64), String> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+    type Cache = Mutex<HashMap<String, (Instant, (i64, i64))>>;
+    static CACHE: OnceLock<Cache> = OnceLock::new();
+    const TTL: Duration = Duration::from_secs(5 * 60);
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some((at, v)) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(slug) {
+        if at.elapsed() < TTL {
+            return Ok(*v);
+        }
+    }
+    let v = db::analytics::store_week(pool, slug)
+        .await
+        .map_err(|e| e.to_string())?;
+    let mut map = cache.lock().unwrap_or_else(|e| e.into_inner());
+    map.retain(|_, (at, _)| at.elapsed() < TTL);
+    map.insert(slug.to_string(), (Instant::now(), v));
+    Ok(v)
 }

@@ -258,12 +258,18 @@ pub async fn session_buyer(
     token: &str,
 ) -> sqlx::Result<Option<Buyer>> {
     sqlx::query_as::<_, Buyer>(
-        "UPDATE buyer_sessions s SET expires_at = now() + make_interval(days => $3)
-         FROM buyers b
-         WHERE s.token_hash = $1 AND s.expires_at > now() AND b.id = s.buyer_id
-           AND b.tenant_id = $2
-           AND s.created_at > now() - make_interval(days => $4)
-         RETURNING b.id, b.email, b.name, b.phone, b.address, b.postal_code, b.city, b.avatar",
+        "WITH cur AS (
+             SELECT s.token_hash, b.id, b.email, b.name, b.phone, b.address, b.postal_code,
+                    b.city, b.avatar,
+                    s.expires_at < now() + make_interval(days => $3 - 1) AS stale
+             FROM buyer_sessions s JOIN buyers b ON b.id = s.buyer_id
+             WHERE s.token_hash = $1 AND s.expires_at > now() AND b.tenant_id = $2
+               AND s.created_at > now() - make_interval(days => $4)
+         ), renew AS (
+             UPDATE buyer_sessions s SET expires_at = now() + make_interval(days => $3)
+             FROM cur WHERE cur.stale AND s.token_hash = cur.token_hash
+         )
+         SELECT id, email, name, phone, address, postal_code, city, avatar FROM cur",
     )
     .bind(hash(token))
     .bind(tenant)

@@ -26,9 +26,8 @@ mod server {
             .await
             .map_err(internal)?
             .ok_or_else(|| ServerFnError::new("Esa tienda no existe."))?;
-        let role = db::auth::role_in(&pool, tenant.id, user.id)
-            .await
-            .map_err(internal)?
+        let role = crate::auth::role_of(tenant.id, user.id)
+            .await?
             .ok_or_else(|| ServerFnError::new("Tu cuenta no puede editar esta tienda."))?;
         if domain::role_rank(&role) < domain::role_rank("admin") {
             return Ok(None);

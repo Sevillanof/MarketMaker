@@ -2,32 +2,13 @@
 
 use super::*;
 
-/// Los filtros de la lista.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Filter {
-    All,
-    Out,
-    Few,
-    Hidden,
-}
-
-impl Filter {
-    pub(super) const ALL: [(Filter, &'static str); 4] = [
-        (Filter::All, "Todos"),
-        (Filter::Out, "Agotados"),
-        (Filter::Few, "Pocas"),
-        (Filter::Hidden, "Ocultos"),
-    ];
-
-    pub(super) fn keeps(self, p: &Product) -> bool {
-        match self {
-            Filter::All => true,
-            Filter::Out => !p.in_stock,
-            Filter::Few => p.in_stock && p.stock.is_some_and(|n| (1..=3).contains(&n)),
-            Filter::Hidden => !p.visible,
-        }
-    }
-}
+/// Los filtros de la lista, con su nombre en pantalla.
+pub(super) const FILTERS: [(domain::ProductFilter, &str); 4] = [
+    (domain::ProductFilter::All, "Todos"),
+    (domain::ProductFilter::Out, "Agotados"),
+    (domain::ProductFilter::Few, "Pocas"),
+    (domain::ProductFilter::Hidden, "Ocultos"),
+];
 
 /// Lo que comparten la lista, el panel rápido y la ficha completa.
 #[derive(Clone, Copy)]
@@ -35,8 +16,17 @@ pub(super) struct ListCtx {
     pub(super) slug: StoredValue<String>,
     pub(super) products: RwSignal<Vec<Product>>,
     pub(super) order: RwSignal<Vec<String>>,
-    /// Lo que se ve en la lista, con la búsqueda y el filtro.
+    /// Lo que se ve en la lista: la página que mandó el servidor, ya con la
+    /// búsqueda y el filtro.
     pub(super) shown: Memo<Vec<Product>>,
+    /// Vuelve a pedir la página (y los números de la tienda): después de crear,
+    /// borrar o importar.
+    pub(super) reload: Callback<()>,
+    /// Los números de la tienda: cuántos productos, etiquetas y categorías.
+    pub(super) stats: RwSignal<domain::ProductStats>,
+    /// Solo actualiza los números de la tienda, sin mover la lista (al guardar
+    /// un cambio, para que los productos no salten de lugar).
+    pub(super) refresh_stats: Callback<()>,
     /// El producto del panel rápido.
     pub(super) selected: RwSignal<Option<String>>,
     /// En el teléfono, el panel rápido abierto a pantalla completa.
@@ -137,15 +127,19 @@ pub(super) fn ProductList(
     first_ficha: Option<String>,
 ) -> impl IntoView {
     let first_ficha = first_ficha.map(|id| if id == "nuevo" { String::new() } else { id });
-    let products = RwSignal::new(data.products);
+    let products = RwSignal::new(data.page.products);
+    let total = RwSignal::new(data.page.total);
+    let page = RwSignal::new(data.page.page);
+    let stats = RwSignal::new(data.stats);
     let order = RwSignal::new(data.category_order);
+    // Lo mínimo de todos los productos, para Etiquetas y Categorías: se pide al abrirlas.
+    let picks = RwSignal::new(Vec::<domain::ProductPick>::new());
     // "Etiquetas" filtra con esto la lista de su ventana.
     let tag = RwSignal::new(None::<String>);
-    let _ = data.tags;
     let manage = NodeRef::<leptos::html::Dialog>::new();
     let manage_cats = NodeRef::<leptos::html::Dialog>::new();
     let query = RwSignal::new(String::new());
-    let filter = RwSignal::new(Filter::All);
+    let filter = RwSignal::new(domain::ProductFilter::All);
     let problem = RwSignal::new(None::<String>);
     let slug = StoredValue::new(slug);
     // "Importar": sube para abrir la ventana; al terminar se vuelve a leer la lista.
@@ -154,7 +148,10 @@ pub(super) fn ProductList(
     let import_done = Callback::new(move |done: crate::import::ImportDone| {
         leptos::task::spawn_local(async move {
             if let Ok(Some(fresh)) = list_store_products(slug.get_value()).await {
-                products.set(fresh.products);
+                products.set(fresh.page.products);
+                total.set(fresh.page.total);
+                page.set(fresh.page.page);
+                stats.set(fresh.stats);
                 order.set(fresh.category_order);
             }
             problem.set(done.note.clone());
@@ -169,48 +166,91 @@ pub(super) fn ProductList(
     });
 
     let summary = move || {
-        products.with(|ps| {
-            let examples = ps.iter().filter(|p| p.example).count();
-            if examples > 0 {
+        stats.with(|s| {
+            if s.examples > 0 {
                 // Los de ejemplo no los ve nadie: se cuentan aparte.
-                let own = ps.len() - examples;
-                let hidden = ps.iter().filter(|p| !p.example && !p.visible).count();
+                let own = s.total - s.examples;
                 let mut out = format!(
-                    "{own} {} · {examples} de ejemplo",
-                    if own == 1 { "tuyo" } else { "tuyos" }
+                    "{own} {} · {} de ejemplo",
+                    if own == 1 { "tuyo" } else { "tuyos" },
+                    s.examples
                 );
-                if hidden > 0 {
+                if s.hidden > 0 {
                     out.push_str(&format!(
-                        " · {hidden} {}",
-                        if hidden == 1 { "oculto" } else { "ocultos" }
+                        " · {} {}",
+                        s.hidden,
+                        if s.hidden == 1 { "oculto" } else { "ocultos" }
                     ));
                 }
                 return out;
             }
-            let visible = ps.iter().filter(|p| p.visible).count();
-            match ps.len() {
+            match s.total {
                 1 => format!(
                     "1 producto · {}",
-                    if visible == 1 {
+                    if s.visible == 1 {
                         "en la tienda"
                     } else {
                         "oculto"
                     }
                 ),
-                n => format!("{n} productos · {visible} en la tienda"),
+                n => format!("{n} productos · {} en la tienda", s.visible),
             }
         })
     };
-    let shown = Memo::new(move |_| {
-        let q = query.get();
-        let f = filter.get();
-        products.with(|ps| {
-            ps.iter()
-                .filter(|p| domain::product_matches(p, &q) && f.keeps(p))
-                .cloned()
-                .collect::<Vec<_>>()
-        })
-    });
+    let shown = Memo::new(move |_| products.get());
+    // Pide la página al servidor. `seq` descarta respuestas viejas si la
+    // persona sigue escribiendo o cambiando de página.
+    let seq = StoredValue::new(0u32);
+    let fetch = move |keep_page: bool, stats_only: bool| {
+        seq.update_value(|n| *n += 1);
+        let mine = seq.get_value();
+        let q = domain::ProductQuery {
+            query: query.get_untracked(),
+            filter: filter.get_untracked(),
+            page: if keep_page { page.get_untracked() } else { 0 },
+        };
+        leptos::task::spawn_local(async move {
+            let Ok(Some((fresh, st))) = products_view(slug.get_value(), q).await else {
+                return;
+            };
+            if seq.get_value() != mine {
+                return;
+            }
+            stats.set(st);
+            if !stats_only {
+                total.set(fresh.total);
+                page.set(fresh.page);
+                products.set(fresh.products);
+            }
+        });
+    };
+    let reload = Callback::new(move |()| fetch(true, false));
+    let refresh_stats = Callback::new(move |()| fetch(true, true));
+    // Al escribir se espera un instante para no pedir una vez por letra.
+    let on_search = move |text: String| {
+        query.set(text);
+        page.set(0);
+        seq.update_value(|n| *n += 1);
+        let mine = seq.get_value();
+        set_timeout(
+            move || {
+                if seq.get_value() == mine {
+                    fetch(true, false);
+                }
+            },
+            std::time::Duration::from_millis(250),
+        );
+    };
+    let on_filter = move |f: domain::ProductFilter| {
+        filter.set(f);
+        page.set(0);
+        fetch(true, false);
+    };
+    let go_page = move |n: u32| {
+        page.set(n);
+        fetch(true, false);
+    };
+    let pages = Memo::new(move |_| domain::page_count(total.get(), domain::PRODUCTS_PER_PAGE));
 
     // Borrar, preguntando antes.
     let confirm = NodeRef::<leptos::html::Dialog>::new();
@@ -226,6 +266,9 @@ pub(super) fn ProductList(
         products,
         order,
         shown,
+        reload,
+        stats,
+        refresh_stats,
         selected: RwSignal::new(None),
         phone_open: RwSignal::new(false),
         ficha: RwSignal::new(first_ficha.clone()),
@@ -245,6 +288,7 @@ pub(super) fn ProductList(
                     problem.set(None);
                     let next = ctx.neighbor(&id, 1).or_else(|| ctx.neighbor(&id, -1));
                     products.update(|ps| ps.retain(|p| p.id != id));
+                    reload.run(());
                     if ctx.selected.get_untracked().as_deref() == Some(id.as_str()) {
                         ctx.panel_dirty.set(false);
                         ctx.selected.set(next);
@@ -269,12 +313,13 @@ pub(super) fn ProductList(
             .or_else(|| shown.with(|ps| ps.first().map(|p| p.id.clone())))
     });
     // Los productos de ejemplo de la tienda nueva, con el botón para borrarlos.
-    let examples = Memo::new(move |_| products.with(|ps| ps.iter().filter(|p| p.example).count()));
+    let examples = Memo::new(move |_| stats.with(|s| s.examples));
     let clear_examples = Action::new(move |_: &()| async move {
         match crate::panel::delete_examples(slug.get_value()).await {
             Ok(()) => {
                 problem.set(None);
                 products.update(|ps| ps.retain(|p| !p.example));
+                reload.run(());
             }
             Err(e) => problem.set(Some(error_text(&e))),
         }
@@ -293,8 +338,16 @@ pub(super) fn ProductList(
         }
     });
 
+    // Las ventanas de Etiquetas y Categorías necesitan lo mínimo de todos los productos.
+    let load_picks = move || {
+        leptos::task::spawn_local(async move {
+            if let Ok(fresh) = product_picks(slug.get_value()).await {
+                picks.set(fresh);
+            }
+        });
+    };
     let new_product = move |_| ctx.open_ficha(String::new());
-    let empty = move || products.with(Vec::is_empty);
+    let empty = move || stats.with(|s| s.total == 0);
     view! {
         <div class="flex flex-wrap items-center gap-3">
             <div class="grow max-sm:basis-full">
@@ -303,9 +356,11 @@ pub(super) fn ProductList(
             </div>
             <button type="button" class="btn btn-ghost max-sm:hidden" on:click=move |_| import_open.update(|n| *n += 1)>"Importar"</button>
             <button type="button" class="btn max-sm:min-h-11 max-sm:flex-1" on:click=move |_| {
+                load_picks();
                 if let Some(d) = manage.get() { _ = d.show_modal(); }
             }>"Etiquetas"</button>
             <button type="button" class="btn max-sm:min-h-11 max-sm:flex-1" on:click=move |_| {
+                load_picks();
                 if let Some(d) = manage_cats.get() { _ = d.show_modal(); }
             }>"Categorías"</button>
             // En el teléfono va a todo el ancho, debajo del título (ver `.mk-fab`).
@@ -313,13 +368,13 @@ pub(super) fn ProductList(
         </div>
         <dialog node_ref=manage class="modal" aria-labelledby="etiquetas-titulo">
             <div class="modal-box max-w-3xl">
-                <TagManager slug=slug.get_value() products tag dialog=manage/>
+                <TagManager slug=slug.get_value() picks stats reload tag dialog=manage/>
             </div>
             <form method="dialog" class="modal-backdrop"><button>"Cerrar"</button></form>
         </dialog>
         <dialog node_ref=manage_cats class="modal" aria-labelledby="categorias-titulo">
             <div class="modal-box max-w-xl">
-                <CategoryManager slug=slug.get_value() products order dialog=manage_cats/>
+                <CategoryManager slug=slug.get_value() picks stats reload order dialog=manage_cats/>
             </div>
             <form method="dialog" class="modal-backdrop"><button>"Cerrar"</button></form>
         </dialog>
@@ -386,17 +441,17 @@ pub(super) fn ProductList(
                             <input type="search" placeholder="Buscar producto"
                                 aria-label="Buscar por nombre, descripción o etiqueta"
                                 prop:value=move || query.get()
-                                on:input=move |ev| query.set(event_target_value(&ev))/>
+                                on:input=move |ev| on_search(event_target_value(&ev))/>
                         </label>
                         <div class="tabs tabs-box tabs-sm grid grid-cols-4 max-sm:tabs-md" role="group" aria-label="Filtrar">
-                            {Filter::ALL.into_iter().map(|(f, label)| view! {
+                            {FILTERS.into_iter().map(|(f, label)| view! {
                                 <button type="button" class="tab px-1 text-base-content/80" class:tab-active=move || filter.get() == f
                                     aria-pressed=move || (filter.get() == f).to_string()
-                                    on:click=move |_| filter.set(f)>{label}</button>
+                                    on:click=move |_| on_filter(f)>{label}</button>
                             }).collect_view()}
                         </div>
                     </div>
-                    <ul class="overflow-y-auto md:max-h-[calc(100dvh-10rem)]" aria-label="Productos">
+                    <ul class="overflow-y-auto md:max-h-[calc(100dvh-14rem)]" aria-label="Productos">
                         <For each=move || shown.get() key=|p| (p.id.clone(), p.name.clone(), p.price_cents, p.stock, p.in_stock, p.visible, p.image_url.clone(), p.category.clone()) let:p>
                             {
                                 let id = p.id.clone();
@@ -433,6 +488,33 @@ pub(super) fn ProductList(
                             <li class="p-6 text-center text-sm text-base-content/70">"Ningún producto coincide."</li>
                         })}
                     </ul>
+                    <nav aria-label="Páginas de productos" class="flex flex-col items-center gap-1 border-t border-base-200 px-3 py-2"
+                        class:hidden=move || pages.get() < 2>
+                        <span class="text-xs text-base-content/60" role="status" aria-live="polite">
+                            {move || {
+                                let from = page.get() as usize * domain::PRODUCTS_PER_PAGE + 1;
+                                let to = (from + shown.with(Vec::len)).saturating_sub(1);
+                                format!("{from}–{to} de {}", total.get())
+                            }}
+                        </span>
+                        <div class="flex items-center gap-1">
+                            <button type="button" class="mk-imp-pg" aria-label="Página anterior"
+                                disabled=move || page.get() == 0
+                                on:click=move |_| go_page(page.get_untracked().saturating_sub(1))>"‹"</button>
+                            {move || domain::page_items(page.get() as usize, pages.get()).into_iter().map(|p| match p {
+                                Some(n) => view! {
+                                    <button type="button" class="mk-imp-pg" class:mk-imp-pg-on=move || page.get() as usize == n
+                                        aria-current=move || (page.get() as usize == n).then_some("page")
+                                        aria-label=format!("Página {}", n + 1)
+                                        on:click=move |_| go_page(n as u32)>{n + 1}</button>
+                                }.into_any(),
+                                None => view! { <span class="px-1 text-base-content/50" aria-hidden="true">"…"</span> }.into_any(),
+                            }).collect_view()}
+                            <button type="button" class="mk-imp-pg" aria-label="Página siguiente"
+                                disabled=move || page.get() as usize + 1 >= pages.get()
+                                on:click=move |_| go_page(page.get_untracked() + 1)>"›"</button>
+                        </div>
+                    </nav>
                 </section>
                 // El panel rápido no se arma mientras la ficha completa está
                 // abierta: los dos usan los mismos campos.
@@ -458,15 +540,9 @@ pub(super) fn QuickPanel(ctx: ListCtx, product: Product) -> impl IntoView {
     let name_now = StoredValue::new(product.name.clone());
     let errors = RwSignal::new(Vec::<String>::new());
     let saved = RwSignal::new(false);
-    let store_tags = {
-        let own: Vec<Product> = ctx
-            .products
-            .with_untracked(|ps| ps.iter().filter(|p| !p.example).cloned().collect());
-        domain::count_tags(&own)
-    };
+    let store_tags = ctx.stats.with_untracked(|s| s.own_tags.clone());
     let store_categories = domain::order_categories(
-        ctx.products
-            .with_untracked(|ps| domain::count_categories(ps)),
+        ctx.stats.with_untracked(|s| s.categories.clone()),
         &ctx.order.get_untracked(),
         true,
     );
@@ -515,6 +591,7 @@ pub(super) fn QuickPanel(ctx: ListCtx, product: Product) -> impl IntoView {
                     *old = p;
                 }
             });
+            ctx.refresh_stats.run(());
         }
         Some((
             Ok(SaveResult {
@@ -568,6 +645,7 @@ pub(super) fn QuickPanel(ctx: ListCtx, product: Product) -> impl IntoView {
         ))) => {
             copy.id = new_id.clone();
             ctx.products.update(|ps| ps.insert(0, copy));
+            ctx.reload.run(());
             ctx.panel_dirty.set(false);
             ctx.selected.set(Some(new_id));
         }
@@ -902,11 +980,19 @@ pub(super) fn FichaDialog(ctx: ListCtx) -> impl IntoView {
         }),
         saved: Callback::new(move |p: Product| {
             let id = p.id.clone();
+            let is_new = ctx
+                .products
+                .with_untracked(|ps| ps.iter().all(|x| x.id != id));
             ctx.products
                 .update(|ps| match ps.iter_mut().find(|x| x.id == id) {
                     Some(old) => *old = p,
                     None => ps.insert(0, p),
                 });
+            if is_new {
+                ctx.reload.run(());
+            } else {
+                ctx.refresh_stats.run(());
+            }
             ctx.selected.set(Some(id.clone()));
             // El nuevo pasa a ser este (‹ ›, Borrar y la dirección), sin
             // volver a cargar la ficha.

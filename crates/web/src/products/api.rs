@@ -2,8 +2,8 @@
 
 use super::*;
 
-/// Todos los productos de la tienda `slug` y sus etiquetas. `None` si no
-/// entró con su cuenta.
+/// La primera página de productos de la tienda `slug` y los números de la
+/// tienda. `None` si no entró con su cuenta.
 #[server]
 pub async fn list_store_products(slug: String) -> Result<Option<StoreProducts>, ServerFnError> {
     use crate::server::{internal, pool};
@@ -13,17 +13,73 @@ pub async fn list_store_products(slug: String) -> Result<Option<StoreProducts>, 
     let pool = pool()?;
     Ok(Some(StoreProducts {
         store_name: tenant.name,
-        products: db::products::list_all(&pool, tenant.id)
-            .await
-            .map_err(internal)?,
-        tags: db::products::tags(&pool, tenant.id)
-            .await
-            .map_err(internal)?,
+        page: db::products::page(
+            &pool,
+            tenant.id,
+            &domain::ProductQuery::default(),
+            domain::PRODUCTS_PER_PAGE,
+        )
+        .await
+        .map_err(internal)?,
+        stats: store_stats(&pool, tenant.id).await?,
         category_order: db::products::category_order(&pool, tenant.id)
             .await
             .map_err(internal)?,
         store_url: crate::email::store_url(&slug),
     }))
+}
+
+/// Los números de la tienda (cuántos productos, etiquetas, categorías).
+#[cfg(feature = "ssr")]
+async fn store_stats(
+    pool: &db::Pool,
+    tenant: uuid::Uuid,
+) -> Result<domain::ProductStats, ServerFnError> {
+    let picks = db::products::picks(pool, tenant)
+        .await
+        .map_err(crate::server::internal)?;
+    Ok(domain::ProductStats::from_picks(&picks))
+}
+
+/// Una página de la lista con su búsqueda y filtro, y los números de la
+/// tienda al día. La búsqueda y el filtro los hace la base, no el navegador.
+#[server(input = leptos::server_fn::codec::Json)]
+pub async fn products_view(
+    slug: String,
+    query: domain::ProductQuery,
+) -> Result<Option<(domain::ProductPage, domain::ProductStats)>, ServerFnError> {
+    use crate::server::{internal, pool};
+    let Some(tenant) = server::owned_store(&slug).await? else {
+        return Ok(None);
+    };
+    let pool = pool()?;
+    let page = db::products::page(&pool, tenant.id, &query, domain::PRODUCTS_PER_PAGE)
+        .await
+        .map_err(internal)?;
+    Ok(Some((page, store_stats(&pool, tenant.id).await?)))
+}
+
+/// Lo mínimo de todos los productos, para las ventanas de Etiquetas y
+/// Categorías (se pide al abrirlas).
+#[server]
+pub async fn product_picks(slug: String) -> Result<Vec<domain::ProductPick>, ServerFnError> {
+    use crate::server::{internal, pool};
+    let tenant = server::require_store(&slug).await?;
+    db::products::picks(&pool()?, tenant.id)
+        .await
+        .map_err(internal)
+}
+
+/// Los números y los productos mínimos, como quedaron tras un cambio.
+#[cfg(feature = "ssr")]
+async fn saved_tags(pool: &db::Pool, tenant: uuid::Uuid) -> Result<domain::TagSave, ServerFnError> {
+    let picks = db::products::picks(pool, tenant)
+        .await
+        .map_err(crate::server::internal)?;
+    Ok(domain::TagSave::Saved {
+        stats: domain::ProductStats::from_picks(&picks),
+        picks,
+    })
 }
 
 /// Cómo se ve la ficha del producto en la tienda `slug`: su tema, letras,
@@ -143,10 +199,7 @@ pub async fn rename_category(
             .await
             .map_err(internal)?;
     }
-    let products = db::products::list_all(&pool, tenant.id)
-        .await
-        .map_err(internal)?;
-    Ok(domain::TagSave::Saved { products })
+    saved_tags(&pool, tenant.id).await
 }
 
 /// Saca una categoría (o una subcategoría) de todos los productos. Los
@@ -172,10 +225,7 @@ pub async fn delete_category(
             .await
             .map_err(internal)?;
     }
-    let products = db::products::list_all(&pool, tenant.id)
-        .await
-        .map_err(internal)?;
-    Ok(domain::TagSave::Saved { products })
+    saved_tags(&pool, tenant.id).await
 }
 
 /// Guarda el orden de las categorías (las de arriba van primero en la
@@ -219,7 +269,7 @@ pub(super) async fn retag_products(
     use domain::TagSave;
     let tenant = server::require_store(slug).await?;
     let pool = pool()?;
-    let mut all = db::products::list_all(&pool, tenant.id)
+    let all = db::products::list_all(&pool, tenant.id)
         .await
         .map_err(internal)?;
     let new = match change(&all) {
@@ -227,16 +277,15 @@ pub(super) async fn retag_products(
         Err(error) => return Ok(TagSave::Invalid { error }),
     };
     let mut changes = Vec::new();
-    for (p, (id, tags)) in all.iter_mut().zip(new) {
+    for (p, (id, tags)) in all.iter().zip(new) {
         if p.tags != tags {
-            changes.push((server::parse_id(&id)?, tags.clone()));
-            p.tags = tags;
+            changes.push((server::parse_id(&id)?, tags));
         }
     }
     db::products::set_tags(&pool, tenant.id, &changes)
         .await
         .map_err(internal)?;
-    Ok(TagSave::Saved { products: all })
+    saved_tags(&pool, tenant.id).await
 }
 
 /// El producto `id` para editarlo (o uno vacío si `id` es `nuevo`).

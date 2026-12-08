@@ -488,6 +488,11 @@ pub fn PanelSkeleton(kind: PanelSkeletonKind) -> impl IntoView {
                             <div class="flex flex-col items-end gap-1.5"><Skeleton class="h-3.5 w-14"/><Skeleton class="h-4 w-10 rounded-full"/></div>
                         </div>
                     }).collect_view()}
+                    // Pie con las páginas, centrado: «1–24 de N» y los números.
+                    <div class="flex flex-col items-center gap-1.5 border-t border-base-200 px-3 py-2">
+                        <Skeleton class="h-3 w-20"/>
+                        <div class="flex gap-1">{(0..5).map(|_| view! { <Skeleton class="size-8 rounded-field"/> }).collect_view()}</div>
+                    </div>
                 </div>
                 <div class="card bg-base-100 shadow-sm max-[1359px]:hidden">
                     <div class="card-body gap-4 p-5">

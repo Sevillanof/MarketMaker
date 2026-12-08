@@ -213,6 +213,7 @@ async fn main() {
                     provide_context(pool.clone());
                     provide_context(auth.clone());
                     provide_context(store.clone());
+                    provide_context(RequestMemo::default());
                 }
             },
             {
@@ -411,7 +412,7 @@ async fn expire_unpaid_orders(pool: db::Pool) {
 /// quedaron en la carpeta vieja. Solo toca carpetas con forma de foto y de
 /// más de una hora, así nunca pisa una subida en curso.
 async fn sweep_loose_files(pool: db::Pool, store: ::media::Store) {
-    const EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 60 * 60);
+    const EVERY: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
     // Primero que termine de mover las fotos viejas.
     tokio::time::sleep(std::time::Duration::from_secs(5 * 60)).await;
     loop {

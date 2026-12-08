@@ -283,15 +283,22 @@ pub struct SessionUser {
     pub avatar_id: Option<Uuid>,
 }
 
-/// La cuenta de la sesión `token`, si sigue vigente. Usarla la extiende
-/// otros [`SESSION_DAYS`] días.
+/// La cuenta de la sesión `token`, si sigue vigente. Si ya pasó más de un día
+/// desde la última renovación, la extiende otros [`SESSION_DAYS`] días; si no,
+/// solo lee (así abrir una pantalla no escribe en la base cada vez).
 pub async fn session_user(pool: &PgPool, token: &str) -> sqlx::Result<Option<SessionUser>> {
     sqlx::query_as::<_, SessionUser>(
-        "UPDATE sessions s SET expires_at = now() + make_interval(days => $2)
-         FROM users u
-         WHERE s.token_hash = $1 AND s.expires_at > now() AND u.id = s.user_id
-           AND s.created_at > now() - make_interval(days => $3)
-         RETURNING u.id, u.email, u.name, u.avatar_id",
+        "WITH cur AS (
+             SELECT s.token_hash, u.id, u.email, u.name, u.avatar_id,
+                    s.expires_at < now() + make_interval(days => $2 - 1) AS stale
+             FROM sessions s JOIN users u ON u.id = s.user_id
+             WHERE s.token_hash = $1 AND s.expires_at > now()
+               AND s.created_at > now() - make_interval(days => $3)
+         ), renew AS (
+             UPDATE sessions s SET expires_at = now() + make_interval(days => $2)
+             FROM cur WHERE cur.stale AND s.token_hash = cur.token_hash
+         )
+         SELECT id, email, name, avatar_id FROM cur",
     )
     .bind(token_hash(token))
     .bind(SESSION_DAYS)
