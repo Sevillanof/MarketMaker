@@ -10,8 +10,10 @@ fs.mkdirSync(OUT, { recursive: true });
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   ctx.setDefaultTimeout(60000);
+  // El puente avisa cuando la página terminó de cargar y de activarse.
+  await ctx.addInitScript(() => { try { localStorage.mkAgent = '1'; } catch (e) {} });
   const p = await ctx.newPage();
-  const go = async (url) => { await p.goto(url, { waitUntil: 'load', timeout: 90000 }); await p.waitForTimeout(4000); };
+  const go = async (url) => { await p.goto(url, { waitUntil: 'load', timeout: 90000 }); await p.waitForFunction(() => window.agent, null, { timeout: 90000 }).catch(() => console.log('sin puente', url)); await p.waitForTimeout(2000); };
   const shot = async (name) => { await p.waitForTimeout(1500); await p.screenshot({ path: `${OUT}/${name}.png` }); console.log('captura', name); };
   await go(BASE + '/entrar?crear');
   await p.getByLabel('Email').fill('prueba@example.com');
