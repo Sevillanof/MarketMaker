@@ -178,6 +178,9 @@ pub fn route_preload() -> Option<impl IntoView> {
                         .href(format!("/pkg/{f}"))
                         .r#as("fetch")
                         .crossorigin("anonymous")
+                        // Que no le quiten ancho de banda a la hoja de estilos
+                        // ni a la imagen principal (guía optimize-preload-priority).
+                        .attr("fetchpriority", "low")
                 })
                 .collect_view(),
         )
