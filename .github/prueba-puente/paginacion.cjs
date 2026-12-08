@@ -15,15 +15,22 @@ fs.mkdirSync(OUT, { recursive: true });
   const p = await ctx.newPage();
   const go = async (url) => { await p.goto(url, { waitUntil: 'load', timeout: 120000 }); await p.waitForLoadState('networkidle', { timeout: 45000 }).catch(() => console.log('red no quieta', url)); await p.waitForFunction(() => window.agent, null, { timeout: 30000 }).catch(() => console.log('sin puente', url)); await p.waitForTimeout(1500); };
   const shot = async (name) => { await p.waitForTimeout(1500); await p.screenshot({ path: `${OUT}/${name}.png` }); console.log('captura', name); };
-  await go(BASE + '/entrar?crear');
-  await p.getByLabel('Email').fill('prueba@example.com');
-  await p.getByRole('button', { name: 'Mandarme el enlace' }).click();
+  // Igual que probar.cjs: primero /entrar (calienta el programa) y después /entrar?crear.
+  // Si el formulario se manda antes de activarse la página (queda en /entrar?email=…), se vuelve a intentar.
+  await go(BASE + '/entrar');
   let m = null;
-  for (let i = 0; i < 30 && !m; i++) {
-    await p.waitForTimeout(1000);
-    m = fs.readFileSync('server.log', 'utf8').match(/Enlace para elegir contraseña de \S+: (\S+)/);
+  for (let intento = 1; intento <= 5 && !m; intento++) {
+    await go(BASE + '/entrar?crear');
+    await p.waitForTimeout(3000 * intento);
+    await p.getByLabel('Email').fill('prueba@example.com');
+    await p.getByRole('button', { name: 'Mandarme el enlace' }).click();
+    for (let i = 0; i < 12 && !m; i++) {
+      await p.waitForTimeout(1000);
+      m = fs.readFileSync('server.log', 'utf8').match(/Enlace para elegir contraseña de \S+: (\S+)/);
+    }
+    console.log('intento', intento, m ? 'ok' : 'sin enlace', p.url());
   }
-  if (!m) { console.log('TEXTO', (await p.locator('body').innerText()).slice(0, 800)); console.log('URL', p.url()); console.log(fs.readFileSync('server.log', 'utf8').slice(-1500)); await p.screenshot({ path: `${OUT}/error.png` }); throw new Error('no llegó el enlace'); }
+  if (!m) { console.log('TEXTO', (await p.locator('body').innerText()).slice(0, 800)); await p.screenshot({ path: `${OUT}/error.png` }); throw new Error('no llegó el enlace'); }
   await go(m[1].replace(/^https?:\/\/[^/]+/, BASE));
   await p.getByLabel('Tu nombre').fill('Prueba');
   await p.getByLabel('Contraseña nueva').fill('Clave-de-prueba-123');
