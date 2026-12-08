@@ -445,11 +445,7 @@ pub async fn store_admin(slug: String) -> Result<Option<(String, bool)>, ServerF
     let me = crate::auth::current_user().await?;
     let is_owner = match me {
         Some(u) => {
-            db::auth::role_in(&pool()?, tenant.id, u.id)
-                .await
-                .map_err(internal)?
-                .as_deref()
-                == Some("owner")
+            crate::auth::role_of(tenant.id, u.id).await?.as_deref() == Some("owner")
         }
         None => false,
     };

@@ -200,6 +200,45 @@ mod ssr {
         )
     }
 
+    /// Lo que ya averiguamos de la sesión en este pedido: quién es la persona y
+    /// qué rol tiene en cada tienda. Una pantalla llama varias funciones y cada
+    /// una preguntaba lo mismo; así se pregunta una sola vez por pedido.
+    #[derive(Clone, Default)]
+    pub struct RequestMemo(std::sync::Arc<std::sync::Mutex<MemoInner>>);
+
+    #[derive(Default)]
+    struct MemoInner {
+        user: Option<Option<db::auth::SessionUser>>,
+        roles: std::collections::HashMap<(uuid::Uuid, uuid::Uuid), Option<String>>,
+    }
+
+    impl RequestMemo {
+        fn lock(&self) -> std::sync::MutexGuard<'_, MemoInner> {
+            self.0.lock().unwrap_or_else(|e| e.into_inner())
+        }
+    }
+
+    /// El rol de `user_id` en la tienda `tenant_id`, preguntándole a la base
+    /// una sola vez por pedido.
+    pub(crate) async fn role_of(
+        tenant_id: uuid::Uuid,
+        user_id: uuid::Uuid,
+    ) -> Result<Option<String>, ServerFnError> {
+        let memo = use_context::<RequestMemo>();
+        if let Some(m) = &memo {
+            if let Some(r) = m.lock().roles.get(&(tenant_id, user_id)) {
+                return Ok(r.clone());
+            }
+        }
+        let role = db::auth::role_in(&pool()?, tenant_id, user_id)
+            .await
+            .map_err(internal)?;
+        if let Some(m) = &memo {
+            m.lock().roles.insert((tenant_id, user_id), role.clone());
+        }
+        Ok(role)
+    }
+
     pub(crate) fn config() -> AuthConfig {
         use_context::<AuthConfig>().unwrap_or_default()
     }
@@ -243,13 +282,23 @@ mod ssr {
     /// La persona que entró, si su sesión sigue vigente y su email sigue
     /// habilitado.
     pub async fn current_user() -> Result<Option<db::auth::SessionUser>, ServerFnError> {
+        let memo = use_context::<RequestMemo>();
+        if let Some(m) = &memo {
+            if let Some(u) = &m.lock().user {
+                return Ok(u.clone());
+            }
+        }
         let Some(token) = session_token() else {
             return Ok(None);
         };
         let user = db::auth::session_user(&pool()?, &token)
             .await
-            .map_err(internal)?;
-        Ok(user.filter(|u| is_allowed(&u.email)))
+            .map_err(internal)?
+            .filter(|u| is_allowed(&u.email));
+        if let Some(m) = &memo {
+            m.lock().user = Some(user.clone());
+        }
+        Ok(user)
     }
 
     /// La tienda de la dirección de este pedido (`demo.localhost` → `demo`).
@@ -274,9 +323,7 @@ mod ssr {
         let user = current_user()
             .await?
             .ok_or_else(|| ServerFnError::new("Tenés que entrar con tu cuenta para guardar. Abrí /entrar en otra pestaña y volvé a intentar."))?;
-        let role = db::auth::role_in(&pool()?, tenant.id, user.id)
-            .await
-            .map_err(internal)?;
+        let role = role_of(tenant.id, user.id).await?;
         match role {
             Some(_) => Ok(user),
             None => Err(ServerFnError::new("Tu cuenta no puede editar esta tienda.")),
@@ -300,10 +347,7 @@ pub async fn who_am_i() -> Result<Option<Me>, ServerFnError> {
     };
     // En la plataforma no hay tienda que editar.
     let can_edit = match current_tenant().await {
-        Ok(tenant) => db::auth::role_in(&crate::server::pool()?, tenant.id, user.id)
-            .await
-            .map_err(crate::server::internal)?
-            .is_some(),
+        Ok(tenant) => role_of(tenant.id, user.id).await?.is_some(),
         Err(_) => false,
     };
     Ok(Some(Me {
@@ -325,10 +369,7 @@ pub async fn send_editor_link() -> Result<(), ServerFnError> {
     let tenant = current_tenant()
         .await
         .map_err(|_| ServerFnError::new("El enlace se pide desde la tienda que querés editar."))?;
-    let owner = db::auth::role_in(&crate::server::pool()?, tenant.id, user.id)
-        .await
-        .map_err(crate::server::internal)?
-        .is_some();
+    let owner = role_of(tenant.id, user.id).await?.is_some();
     if !owner {
         return Err(ServerFnError::new(
             "Esta cuenta no puede editar esta tienda.",

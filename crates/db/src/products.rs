@@ -430,6 +430,36 @@ pub async fn low_stock(pool: &PgPool, tenant: Uuid, max: i32) -> sqlx::Result<i6
     .await
 }
 
+/// Los cuatro números de producto del Inicio del panel, en una sola consulta.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::FromRow)]
+pub struct StockSummary {
+    /// Propios (no de ejemplo) que se ven en la tienda.
+    pub visible: i64,
+    /// De ejemplo que quedan.
+    pub examples: i64,
+    /// Sin stock: marcados "Sin stock" o con 0 unidades.
+    pub out_of_stock: i64,
+    /// Visibles a los que les quedan de 1 a `low_max` unidades.
+    pub low_stock: i64,
+}
+
+/// Lo mismo que [`count_real_visible`], [`count_examples`], [`out_of_stock`]
+/// y [`low_stock`], pero con una sola pasada por los productos de la tienda.
+pub async fn stock_summary(pool: &PgPool, tenant: Uuid, low_max: i32) -> sqlx::Result<StockSummary> {
+    sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE visible AND NOT example) AS visible,
+                count(*) FILTER (WHERE example) AS examples,
+                count(*) FILTER (WHERE NOT in_stock OR stock = 0) AS out_of_stock,
+                count(*) FILTER (WHERE visible AND NOT example AND in_stock
+                                   AND stock BETWEEN 1 AND $2) AS low_stock
+         FROM products WHERE tenant_id = $1",
+    )
+    .bind(tenant)
+    .bind(low_max)
+    .fetch_one(pool)
+    .await
+}
+
 /// El orden de las categorías de la tienda (ver `domain::order_categories`).
 pub async fn category_order(pool: &PgPool, tenant: Uuid) -> sqlx::Result<Vec<String>> {
     sqlx::query_scalar("SELECT category_order FROM tenants WHERE id = $1")

@@ -41,10 +41,7 @@ pub(crate) mod server {
             .await
             .map_err(internal)?
             .ok_or_else(|| ServerFnError::new("Esa tienda no existe."))?;
-        match db::auth::role_in(&pool, tenant.id, user.id)
-            .await
-            .map_err(internal)?
-        {
+        match crate::auth::role_of(tenant.id, user.id).await? {
             Some(role) if domain::role_rank(&role) >= domain::role_rank(min) => Ok(Some(tenant)),
             Some(_) => Err(ServerFnError::new(
                 "Esta parte es solo para quien administra la tienda. Si la necesitás, pedile acceso a esa persona.",
