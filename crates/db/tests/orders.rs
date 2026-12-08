@@ -585,3 +585,81 @@ async fn a_payment_refunded_in_mercado_pago_cancels_its_order(pool: PgPool) {
     assert!(!orders::cancel_refunded(&pool, t, o, "77").await.unwrap());
     assert_eq!(stock(&pool, t, id).await, Some(3));
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn board_pages_columns_searches_and_continues_after_a_cursor(pool: PgPool) {
+    let t = tenant(&pool, "ana").await;
+    let other = tenant(&pool, "beto").await;
+    let items = [item(Uuid::new_v4(), 1)];
+    // 25 esperando pago, 2 pagados (uno con otro nombre) y uno de otra tienda.
+    for _ in 0..25 {
+        orders::create(&pool, t, &order(&items)).await.unwrap();
+    }
+    let mut paid = order(&items);
+    paid.status = OrderStatus::Paid;
+    paid.customer_name = "Lucía Gómez";
+    paid.email = "lucia@correo.com";
+    paid.phone = "+54 9 11 4444-0000";
+    orders::create(&pool, t, &paid).await.unwrap();
+    orders::create(&pool, t, &order(&items)).await.unwrap();
+    orders::create(&pool, other, &order(&items)).await.unwrap();
+
+    let none = domain::OrderFilter::default();
+    let board = orders::board(&pool, t, &none).await.unwrap();
+    assert_eq!(board.columns.len(), 5);
+    assert_eq!(board.total(), 27);
+    let awaiting = &board.columns[0];
+    assert_eq!((awaiting.orders.len(), awaiting.total), (20, 26));
+    // El «Ver más» sigue donde quedó y no repite.
+    let last = awaiting.orders.last().unwrap();
+    let more = orders::column_page(
+        &pool,
+        t,
+        Some(domain::OrderColumn::AwaitingPayment),
+        &none,
+        Some(&(last.created_at.clone(), last.number)),
+        20,
+    )
+    .await
+    .unwrap();
+    assert_eq!(more.orders.len(), 6);
+    assert!(more.orders.iter().all(|o| o.number < last.number));
+    // Buscar por nombre, email, teléfono y número.
+    for q in [
+        "lucia",
+        "LUCÍA",
+        "correo.com",
+        "4444",
+        "+54 9 11 4444",
+        "#1",
+    ] {
+        let f = domain::OrderFilter {
+            query: q.into(),
+            days: None,
+        };
+        assert!(
+            orders::board(&pool, t, &f).await.unwrap().total() > 0,
+            "{q}"
+        );
+    }
+    let f = domain::OrderFilter {
+        query: "lucia".into(),
+        days: None,
+    };
+    assert_eq!(orders::board(&pool, t, &f).await.unwrap().total(), 1);
+    let f = domain::OrderFilter {
+        query: "%".into(),
+        days: None,
+    };
+    assert_eq!(orders::board(&pool, t, &f).await.unwrap().total(), 0);
+    let f = domain::OrderFilter {
+        query: String::new(),
+        days: Some(7),
+    };
+    assert_eq!(orders::board(&pool, t, &f).await.unwrap().total(), 27);
+    assert_eq!(orders::export(&pool, t, &none).await.unwrap().len(), 27);
+    assert!(orders::by_number(&pool, t, last.number)
+        .await
+        .unwrap()
+        .is_some());
+}

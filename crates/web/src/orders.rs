@@ -3,21 +3,77 @@
 //! (que también anda con teclado), y al tocar uno se abre su detalle.
 
 use crate::products::{error_text, slug_param, SignInFirst};
-use domain::{Delivery, Order, OrderColumn, OrderStatus};
+use domain::{ColumnPage, Delivery, Order, OrderColumn, OrderFilter, OrderStatus, OrdersBoard};
 use leptos::prelude::*;
 use ui::{format_price, Image};
 
-/// Nombre de la tienda `slug` y sus pedidos. `None` si no entró.
+/// Nombre de la tienda `slug` y la primera página de cada columna de sus
+/// pedidos. `None` si no entró.
 #[server]
-pub async fn store_orders(slug: String) -> Result<Option<(String, Vec<Order>)>, ServerFnError> {
+pub async fn store_orders(slug: String) -> Result<Option<(String, OrdersBoard)>, ServerFnError> {
     use crate::server::{internal, pool};
     let Some(tenant) = crate::products::server::owned_store_min(&slug, "admin").await? else {
         return Ok(None);
     };
-    let orders = db::orders::list(&pool()?, tenant.id)
+    let board = db::orders::board(&pool()?, tenant.id, &OrderFilter::default())
         .await
         .map_err(internal)?;
-    Ok(Some((tenant.name, orders)))
+    Ok(Some((tenant.name, board)))
+}
+
+/// El tablero con el buscador y las fechas ya aplicados (los resuelve la base).
+#[server(input = leptos::server_fn::codec::Json)]
+pub async fn filter_orders(
+    slug: String,
+    filter: OrderFilter,
+) -> Result<OrdersBoard, ServerFnError> {
+    use crate::server::{internal, pool};
+    let tenant = crate::products::server::require_store_min(&slug, "admin").await?;
+    db::orders::board(&pool()?, tenant.id, &filter)
+        .await
+        .map_err(internal)
+}
+
+/// «Ver más» de una columna (`None`: cancelados): los pedidos anteriores a `after`.
+#[server(input = leptos::server_fn::codec::Json)]
+pub async fn orders_more(
+    slug: String,
+    filter: OrderFilter,
+    column: Option<OrderColumn>,
+    after: domain::OrderCursor,
+) -> Result<ColumnPage, ServerFnError> {
+    use crate::server::{internal, pool};
+    let tenant = crate::products::server::require_store_min(&slug, "admin").await?;
+    db::orders::column_page(
+        &pool()?,
+        tenant.id,
+        column,
+        &filter,
+        Some(&after),
+        domain::ORDERS_PER_COLUMN,
+    )
+    .await
+    .map_err(internal)
+}
+
+/// Todos los pedidos que cumplen el filtro, para «Exportar planilla».
+#[server(input = leptos::server_fn::codec::Json)]
+pub async fn export_orders(slug: String, filter: OrderFilter) -> Result<Vec<Order>, ServerFnError> {
+    use crate::server::{internal, pool};
+    let tenant = crate::products::server::require_store_min(&slug, "admin").await?;
+    db::orders::export(&pool()?, tenant.id, &filter)
+        .await
+        .map_err(internal)
+}
+
+/// El pedido con ese número (al abrirlo desde la campana si no está en la primera página).
+#[server]
+pub async fn order_by_number(slug: String, number: i32) -> Result<Option<Order>, ServerFnError> {
+    use crate::server::{internal, pool};
+    let tenant = crate::products::server::require_store_min(&slug, "admin").await?;
+    db::orders::by_number(&pool()?, tenant.id, number)
+        .await
+        .map_err(internal)
 }
 
 /// Mueve un pedido. Si queda pagado y va por Andreani, crea el envío y
@@ -152,7 +208,7 @@ pub fn OrdersPage() -> impl IntoView {
                 <Suspense fallback=|| view! { <ui::PanelSkeleton kind=ui::PanelSkeletonKind::Board/> }>
                     {move || Suspend::new(async move {
                         match data.await {
-                            Ok(Some((_, orders))) => view! { <Board slug=slug.get_untracked() orders/> }.into_any(),
+                            Ok(Some((_, board))) => view! { <Board slug=slug.get_untracked() board/> }.into_any(),
                             Ok(None) => view! { <SignInFirst back=format!("/tienda/{}/pedidos", slug.get_untracked())/> }.into_any(),
                             Err(e) => view! { <div role="alert" class="alert alert-error">{error_text(&e)}</div> }.into_any(),
                         }
@@ -177,31 +233,153 @@ struct BoardCtx {
     refreshed: StoredValue<Vec<String>>,
     /// Movida que espera confirmación (arrastrar o "Mover a…").
     asking: RwSignal<Option<(String, OrderStatus)>>,
-    /// Buscador: número, nombre, email o teléfono.
+    /// Buscador: número, nombre, email o teléfono (lo resuelve el servidor).
     query: RwSignal<String>,
     /// Solo los de los últimos N días (`None`: todos).
     days: RwSignal<Option<u32>>,
+    /// Cuántos pedidos hay en cada columna (ver [`col_idx`]), con el buscador y las fechas.
+    totals: RwSignal<[usize; 5]>,
+    /// Dónde seguir con «Ver más» en cada columna: el último que mandó el servidor.
+    cursors: StoredValue<[Option<domain::OrderCursor>; 5]>,
+    /// Columnas que están pidiendo más pedidos.
+    loading_more: RwSignal<[bool; 5]>,
+    /// Sube con cada pedido al servidor para descartar respuestas viejas.
+    seq: StoredValue<u32>,
+}
+
+/// Lugar de cada columna en `totals` y `cursors`; los cancelados van al final.
+fn col_idx(c: Option<OrderColumn>) -> usize {
+    match c {
+        Some(OrderColumn::AwaitingPayment) => 0,
+        Some(OrderColumn::ToPrepare) => 1,
+        Some(OrderColumn::Shipped) => 2,
+        Some(OrderColumn::Delivered) => 3,
+        None => 4,
+    }
 }
 
 impl BoardCtx {
-    /// ¿El pedido pasa el buscador y las fechas? (Lee las dos señales.)
-    fn shown(&self, o: &Order) -> bool {
-        let q = self.query.with(|q| q.trim().to_lowercase());
-        let q = q.trim_start_matches('#');
-        let by_text = q.is_empty()
-            || o.number.to_string().starts_with(q)
-            || o.customer_name.to_lowercase().contains(q)
-            || o.email.to_lowercase().contains(q)
-            || domain::phone_digits(&o.phone).contains(&domain::phone_digits(q))
-                && !domain::phone_digits(q).is_empty();
-        let by_date = match self.days.get() {
-            None => true,
-            Some(n) => o
-                .created_at
-                .get(..10)
-                .is_some_and(|d| d >= cutoff_day(n).as_str()),
+    /// El buscador y las fechas de ahora.
+    fn filter(&self) -> OrderFilter {
+        OrderFilter {
+            query: self.query.get_untracked(),
+            days: self.days.get_untracked(),
+        }
+    }
+
+    /// Reemplaza lo que se ve por un tablero nuevo del servidor (sin perder el
+    /// pedido abierto a un costado).
+    fn load(self, board: OrdersBoard) {
+        let open = self.open.get_untracked();
+        let kept = open.and_then(|id| {
+            self.orders
+                .with_untracked(|os| os.iter().find(|o| o.id == id).cloned())
+        });
+        let mut all = Vec::new();
+        let mut totals = [0; 5];
+        let mut cursors: [Option<domain::OrderCursor>; 5] = Default::default();
+        for page in board.columns {
+            let i = col_idx(page.column);
+            totals[i] = page.total;
+            cursors[i] = page.orders.last().map(|o| (o.created_at.clone(), o.number));
+            all.extend(page.orders);
+        }
+        if let Some(o) = kept.filter(|k| all.iter().all(|o| o.id != k.id)) {
+            all.push(o);
+        }
+        self.orders.set(all);
+        self.totals.set(totals);
+        self.cursors.set_value(cursors);
+    }
+
+    /// Suma la página que llegó con «Ver más» (sin repetir pedidos).
+    fn append(self, page: ColumnPage) {
+        let i = col_idx(page.column);
+        self.totals.update(|t| t[i] = page.total);
+        if let Some(last) = page.orders.last() {
+            let cursor = (last.created_at.clone(), last.number);
+            self.cursors.update_value(|c| c[i] = Some(cursor));
+        }
+        self.orders.update(|os| {
+            for o in page.orders {
+                if os.iter().all(|x| x.id != o.id) {
+                    os.push(o);
+                }
+            }
+        });
+    }
+
+    /// Un pedido pasó de `from` a `to`: corre el número de cada columna.
+    fn shift(self, from: OrderStatus, to: OrderStatus) {
+        let (a, b) = (col_idx(OrderColumn::of(from)), col_idx(OrderColumn::of(to)));
+        if a != b {
+            self.totals.update(|t| {
+                t[a] = t[a].saturating_sub(1);
+                t[b] += 1;
+            });
+        }
+    }
+
+    /// Pide al servidor el tablero con el buscador y las fechas de ahora.
+    /// `wait` espera un instante (al escribir) para no pedir una vez por letra.
+    fn refilter(self, wait: bool) {
+        self.seq.update_value(|n| *n += 1);
+        let mine = self.seq.get_value();
+        let run = move || {
+            if self.seq.get_value() != mine {
+                return;
+            }
+            let slug = self.slug.get_value();
+            let filter = self.filter();
+            leptos::task::spawn_local(async move {
+                if let Ok(board) = filter_orders(slug, filter).await {
+                    if self.seq.get_value() == mine {
+                        self.load(board);
+                    }
+                }
+            });
         };
-        by_text && by_date
+        if wait {
+            set_timeout(run, std::time::Duration::from_millis(250));
+        } else {
+            run();
+        }
+    }
+
+    /// «Ver más» de una columna.
+    fn more(self, column: Option<OrderColumn>) {
+        let i = col_idx(column);
+        let Some(after) = self.cursors.with_value(|c| c[i].clone()) else {
+            return;
+        };
+        if self.loading_more.with_untracked(|l| l[i]) {
+            return;
+        }
+        self.loading_more.update(|l| l[i] = true);
+        let slug = self.slug.get_value();
+        let filter = self.filter();
+        let mine = self.seq.get_value();
+        leptos::task::spawn_local(async move {
+            let r = orders_more(slug, filter, column, after).await;
+            self.loading_more.update(|l| l[i] = false);
+            match r {
+                Ok(page) if self.seq.get_value() == mine => self.append(page),
+                Ok(_) => {}
+                Err(e) => self.problem.set(Some(error_text(&e))),
+            }
+        });
+    }
+
+    /// Los pedidos cargados de una columna, el más nuevo primero.
+    fn in_column(&self, column: Option<OrderColumn>) -> Vec<Order> {
+        let mut v = self.orders.with(|os| {
+            os.iter()
+                .filter(|o| OrderColumn::of(o.status) == column)
+                .cloned()
+                .collect::<Vec<_>>()
+        });
+        v.sort_by(|a, b| (b.created_at.as_str(), b.number).cmp(&(a.created_at.as_str(), a.number)));
+        v
     }
 
     /// Reemplaza un pedido por cómo quedó en el servidor.
@@ -246,11 +424,17 @@ impl BoardCtx {
         }
         let id_set = id.clone();
         let set = move |s: OrderStatus| {
+            let old = self
+                .orders
+                .with_untracked(|os| os.iter().find(|o| o.id == id_set).map(|o| o.status));
             self.orders.update(|os| {
                 if let Some(o) = os.iter_mut().find(|o| o.id == id_set) {
                     o.status = s;
                 }
             });
+            if let Some(old) = old {
+                self.shift(old, s);
+            }
         };
         set(status);
         self.problem.set(None);
@@ -284,15 +468,24 @@ impl BoardCtx {
 }
 
 #[component]
-fn Board(slug: String, orders: Vec<Order>) -> impl IntoView {
+fn Board(slug: String, board: OrdersBoard) -> impl IntoView {
     // Desde la campana: `?pedido=1004` abre ese pedido y su columna.
-    let wanted = leptos_router::hooks::use_query_map()
+    let wanted_number = leptos_router::hooks::use_query_map()
         .with_untracked(|q| q.get("pedido"))
-        .and_then(|v| v.parse::<i32>().ok())
-        .and_then(|n| orders.iter().find(|o| o.number == n))
+        .and_then(|v| v.parse::<i32>().ok());
+    let wanted = wanted_number
+        .and_then(|n| {
+            board
+                .columns
+                .iter()
+                .flat_map(|c| &c.orders)
+                .find(|o| o.number == n)
+        })
         .map(|o| (o.id.clone(), OrderColumn::of(o.status)));
+    let empty = board.total() == 0;
+    let wanted_missing = wanted.is_none();
     let ctx = BoardCtx {
-        orders: RwSignal::new(orders),
+        orders: RwSignal::new(Vec::new()),
         open: RwSignal::new(wanted.as_ref().map(|(id, _)| id.clone())),
         dragging: RwSignal::new(None),
         problem: RwSignal::new(None),
@@ -301,7 +494,12 @@ fn Board(slug: String, orders: Vec<Order>) -> impl IntoView {
         asking: RwSignal::new(None),
         query: RwSignal::new(String::new()),
         days: RwSignal::new(None),
+        totals: RwSignal::new([0; 5]),
+        cursors: StoredValue::new(Default::default()),
+        loading_more: RwSignal::new([false; 5]),
+        seq: StoredValue::new(0),
     };
+    ctx.load(board);
     let show_cancelled = RwSignal::new(false);
     // Teléfono: se ve una columna por vez, elegida arriba (por defecto, lo que
     // hay que preparar).
@@ -310,15 +508,36 @@ fn Board(slug: String, orders: Vec<Order>) -> impl IntoView {
             .and_then(|(_, c)| c)
             .unwrap_or(OrderColumn::ToPrepare),
     );
-    let cancelled = Memo::new(move |_| {
-        ctx.orders.with(|os| {
-            os.iter()
-                .filter(|o| o.status == OrderStatus::Cancelled && ctx.shown(o))
-                .cloned()
-                .collect::<Vec<_>>()
-        })
+    // El pedido de la campana puede no estar en la primera página: se pide aparte.
+    if let (Some(n), true) = (wanted_number, wanted_missing) {
+        Effect::new(move |done: Option<()>| {
+            if done.is_some() {
+                return;
+            }
+            leptos::task::spawn_local(async move {
+                if let Ok(Some(o)) = order_by_number(ctx.slug.get_value(), n).await {
+                    tab.set(OrderColumn::of(o.status).unwrap_or(OrderColumn::ToPrepare));
+                    ctx.open.set(Some(o.id.clone()));
+                    ctx.orders.update(|os| {
+                        if os.iter().all(|x| x.id != o.id) {
+                            os.push(o);
+                        }
+                    });
+                }
+            });
+        });
+    }
+    // Buscador y fechas: el servidor devuelve el tablero ya filtrado.
+    Effect::new(move |prev: Option<(String, Option<u32>)>| {
+        let now = (ctx.query.get(), ctx.days.get());
+        match prev {
+            None => {}
+            Some(before) if before != now => ctx.refilter(before.0 != now.0),
+            Some(_) => {}
+        }
+        now
     });
-    let empty = ctx.orders.with_untracked(Vec::is_empty);
+    let cancelled = Memo::new(move |_| ctx.in_column(None));
     view! {
         <div class="flex flex-wrap items-center gap-3">
             <div class="grow">
@@ -337,7 +556,7 @@ fn Board(slug: String, orders: Vec<Order>) -> impl IntoView {
         })}
         <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:hidden" role="group" aria-label="Estado de los pedidos">
             {OrderColumn::ALL.into_iter().map(|c| {
-                let n = Memo::new(move |_| ctx.orders.with(|os| os.iter().filter(|o| OrderColumn::of(o.status) == Some(c)).count()));
+                let n = Memo::new(move |_| ctx.totals.with(|t| t[col_idx(Some(c))]));
                 view! {
                     <button type="button" class="btn btn-sm h-10 shrink-0 rounded-full px-4"
                         class:btn-primary=move || tab.get() == c
@@ -351,11 +570,11 @@ fn Board(slug: String, orders: Vec<Order>) -> impl IntoView {
         <div class="grid grid-cols-2 items-start gap-4 max-sm:grid-cols-1 min-[1180px]:grid-cols-4">
             {OrderColumn::ALL.into_iter().map(|c| view! { <Column ctx column=c tab/> }).collect_view()}
         </div>
-        {move || (!cancelled.with(Vec::is_empty)).then(|| view! {
+        {move || (ctx.totals.with(|t| t[4]) > 0).then(|| view! {
             <div>
                 <button class="btn btn-ghost btn-sm" aria-expanded=move || show_cancelled.get().to_string()
                     on:click=move |_| show_cancelled.update(|v| *v = !*v)>
-                    {move || format!("{} cancelados ({})", if show_cancelled.get() { "Ocultar" } else { "Ver" }, cancelled.with(Vec::len))}
+                    {move || format!("{} cancelados ({})", if show_cancelled.get() { "Ocultar" } else { "Ver" }, ctx.totals.with(|t| t[4]))}
                 </button>
                 <Show when=move || show_cancelled.get()>
                     <ul class="mt-2 grid grid-cols-4 gap-3 max-sm:grid-cols-1" aria-label="Pedidos cancelados">
@@ -363,26 +582,12 @@ fn Board(slug: String, orders: Vec<Order>) -> impl IntoView {
                             <li><OrderCard ctx order=o/></li>
                         </For>
                     </ul>
+                    <MoreButton ctx column=None/>
                 </Show>
             </div>
         })}
         <OrderDrawer ctx/>
         <ConfirmMove ctx/>
-    }
-}
-
-/// `AAAA-MM-DD` de hace `days` días (en UTC, como `created_at`).
-fn cutoff_day(days: u32) -> String {
-    #[cfg(feature = "hydrate")]
-    {
-        let ms = js_sys::Date::now() - f64::from(days) * 86_400_000.0;
-        let iso: String = js_sys::Date::new(&ms.into()).to_iso_string().into();
-        iso.get(..10).unwrap_or("").to_string()
-    }
-    #[cfg(not(feature = "hydrate"))]
-    {
-        let _ = days;
-        String::new()
     }
 }
 
@@ -439,17 +644,23 @@ fn BoardTools(ctx: BoardCtx) -> impl IntoView {
 
 /// Baja una planilla (CSV que abre Excel) con los pedidos que se ven.
 fn export_csv(ctx: BoardCtx) {
-    let rows: Vec<Order> = ctx.orders.with_untracked(|os| {
-        os.iter()
-            .filter(|o| untrack(|| ctx.shown(o)))
-            .cloned()
-            .collect()
+    let slug = ctx.slug.get_value();
+    let filter = ctx.filter();
+    leptos::task::spawn_local(async move {
+        match export_orders(slug, filter).await {
+            Ok(rows) => download_csv(&rows),
+            Err(e) => ctx.problem.set(Some(error_text(&e))),
+        }
     });
+}
+
+/// Arma la planilla con `rows` y la baja.
+fn download_csv(rows: &[Order]) {
     let cell = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
     let mut csv = String::from(
         "\u{feff}Pedido;Fecha;Estado;Cliente;Email;Teléfono;Entrega;Dirección;Productos;Total\r\n",
     );
-    for o in &rows {
+    for o in rows {
         let items = o
             .items
             .iter()
@@ -580,14 +791,7 @@ fn ConfirmMove(ctx: BoardCtx) -> impl IntoView {
 #[component]
 fn Column(ctx: BoardCtx, column: OrderColumn, tab: RwSignal<OrderColumn>) -> impl IntoView {
     let over = RwSignal::new(false);
-    let mine = Memo::new(move |_| {
-        ctx.orders.with(|os| {
-            os.iter()
-                .filter(|o| OrderColumn::of(o.status) == Some(column) && ctx.shown(o))
-                .cloned()
-                .collect::<Vec<_>>()
-        })
-    });
+    let mine = Memo::new(move |_| ctx.in_column(Some(column)));
     let heading = format!("col-{}", column.status().as_str());
     let labelled = heading.clone();
     view! {
@@ -612,7 +816,7 @@ fn Column(ctx: BoardCtx, column: OrderColumn, tab: RwSignal<OrderColumn>) -> imp
             }>
             <h2 id=heading class="flex items-center justify-between px-1 font-semibold max-sm:sr-only">
                 {column.title()}
-                <span class="badge badge-ghost badge-sm"><ui::Bump value=Signal::derive(move || mine.with(Vec::len).to_string())/></span>
+                <span class="badge badge-ghost badge-sm"><ui::Bump value=Signal::derive(move || ctx.totals.with(|t| t[col_idx(Some(column))]).to_string())/></span>
             </h2>
             <ul class="flex flex-col gap-2">
                 <For each=move || mine.get() key=|o| (o.id.clone(), o.status) let:o>
@@ -622,7 +826,28 @@ fn Column(ctx: BoardCtx, column: OrderColumn, tab: RwSignal<OrderColumn>) -> imp
             {move || mine.with(Vec::is_empty).then(|| view! {
                 <p class="px-1 py-6 text-center text-sm text-base-content/70">"Ninguno"</p>
             })}
+            <MoreButton ctx column=Some(column)/>
         </section>
+    }
+}
+
+/// «Ver más (N)» al pie de una columna (`None`: los cancelados): pide los
+/// siguientes pedidos. No aparece si ya están todos a la vista.
+#[component]
+fn MoreButton(ctx: BoardCtx, column: Option<OrderColumn>) -> impl IntoView {
+    let i = col_idx(column);
+    let left = Memo::new(move |_| {
+        let shown = ctx.in_column(column).len();
+        ctx.totals.with(|t| t[i]).saturating_sub(shown)
+    });
+    view! {
+        <Show when=move || left.get() != 0>
+            <button type="button" class="btn btn-ghost btn-sm mx-auto"
+                disabled=move || ctx.loading_more.with(|l| l[i])
+                on:click=move |_| ctx.more(column)>
+                {move || if ctx.loading_more.with(|l| l[i]) { "Cargando…".to_string() } else { format!("Ver más ({})", left.get()) }}
+            </button>
+        </Show>
     }
 }
 
