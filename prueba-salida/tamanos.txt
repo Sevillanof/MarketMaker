@@ -1,0 +1,60 @@
+editor http://prueba.localhost:3000/editor
+ok {"t":"Announcement","design":"Franja directa","tamaños":"b1:48x6 b2:48x6 b3:24x6 b4:24x6"}
+ok {"t":"Announcement","design":"Etiqueta suave","tamaños":"b1:48x6 b2:48x6 b3:24x6 b4:24x6"}
+ok {"t":"Announcement","design":"Nota enmarcada","tamaños":"b1:48x9 b2:48x9 b3:24x9 b4:24x9"}
+ARRASTRE {"t":"Announcement","limites":[24,48,4,12,48,5],"alMinimo":"24x6","recortaAlMinimo":false,"alMaximo":"48x12","manija":true}
+ok {"t":"Banner","design":"Marco editorial","tamaños":"b1:48x68 b2:48x52 b3:24x41 b4:24x68 b5:16x55 b6:16x55 b7:16x55"}
+ok {"t":"Banner","design":"Fotografía inmersiva","tamaños":"b1:48x68 b2:48x44 b3:24x44 b4:24x68 b5:16x44 b6:16x44 b7:16x44"}
+ok {"t":"Banner","design":"Arco","tamaños":"b1:48x68 b2:48x51 b3:24x33 b4:24x68 b5:16x54 b6:16x54 b7:16x54"}
+ARRASTRE {"t":"Banner","limites":[16,48,24,120,48,68],"alMinimo":"16x55","recortaAlMinimo":false,"alMaximo":"48x120","manija":true}
+ok {"t":"Benefits","design":"En línea","tamaños":"b1:48x14 b2:48x12 b3:24x17 b4:24x17 b5:16x31 b6:16x31 b7:16x31 b8:12x31 b9:12x31 b10:12x31 b11:12x31"}
+ok {"t":"Benefits","design":"Tarjetas suaves","tamaños":"b1:48x15 b2:48x15 b3:24x23 b4:24x23 b5:16x48 b6:16x48 b7:16x48 b8:12x48 b9:12x48 b10:12x48 b11:12x48"}
+ok {"t":"Benefits","design":"Sellos","tamaños":"b1:48x18 b2:48x18 b3:24x20 b4:24x20 b5:16x36 b6:16x36 b7:16x36 b8:12x36 b9:12x36 b10:12x36 b11:12x36"}
+ARRASTRE {"t":"Benefits","limites":[12,48,12,32,48,14],"alMinimo":"12x31","recortaAlMinimo":false,"alMaximo":"48x32","manija":true}
+ok {"t":"Card","design":"Lado a lado","tamaños":"b1:48x56 b2:48x45 b3:24x38 b4:24x56 b5:16x49 b6:16x49 b7:16x49 b8:12x51 b9:12x51 b10:12x51 b11:12x51"}
+ok {"t":"Card","design":"Panorámica","tamaños":"b1:48x57 b2:48x57 b3:24x51 b4:24x56 b5:16x49 b6:16x49 b7:16x49 b8:12x52 b9:12x52 b10:12x52 b11:12x52"}
+ok {"t":"Card","design":"Retrato","tamaños":"b1:48x69 b2:48x69 b3:24x40 b4:24x56 b5:16x36 b6:16x36 b7:16x36 b8:12x59 b9:12x59 b10:12x59 b11:12x59"}
+ARRASTRE {"t":"Card","limites":[12,48,36,96,48,56],"alMinimo":"12x51","recortaAlMinimo":false,"alMaximo":"48x96","manija":true}
+ok {"t":"Categories","design":"Sobre la imagen","tamaños":"b1:48x64 b2:48x40 b3:24x34 b4:24x64 b5:16x49 b6:16x49 b7:16x49 b8:12x49 b9:12x49 b10:12x49 b11:12x49"}
+ok {"t":"Categories","design":"Pie editorial","tamaños":"b1:48x64 b2:48x46 b3:24x39 b4:24x64 b5:16x61 b6:16x61 b7:16x61 b8:12x60 b9:12x60 b10:12x60 b11:12x60"}
+ok {"t":"Categories","design":"Círculos","tamaños":"b1:48x64 b2:48x60 b3:24x37 b4:24x64 b5:16x69 b6:16x69 b7:16x69 b8:12x57 b9:12x57 b10:12x57 b11:12x57"}
+ARRASTRE {"t":"Categories","limites":[12,48,24,96,48,64],"alMinimo":"12x49","recortaAlMinimo":false,"alMaximo":"48x96","manija":true}
+ok {"t":"CategoryPage","design":"Clásico","tamaños":"b1:48x26 b2:48x20 b3:24x20 b4:24x26 b5:16x20 b6:16x20 b7:16x20 b8:12x20 b9:12x20 b10:12x20 b11:12x20"}
+ok {"t":"CategoryPage","design":"Con borde","tamaños":"b1:48x26 b2:48x20 b3:24x20 b4:24x26 b5:16x20 b6:16x20 b7:16x20 b8:12x20 b9:12x20 b10:12x20 b11:12x20"}
+ok {"t":"CategoryPage","design":"Suave","tamaños":"b1:48x26 b2:48x20 b3:24x20 b4:24x26 b5:16x20 b6:16x20 b7:16x20 b8:12x20 b9:12x20 b10:12x20 b11:12x20"}
+ok {"t":"CategoryPage","design":"Intenso","tamaños":"b1:48x26 b2:48x20 b3:24x20 b4:24x26 b5:16x20 b6:16x20 b7:16x20 b8:12x20 b9:12x20 b10:12x20 b11:12x20"}
+ok {"t":"CategoryPage","design":"Minimal","tamaños":"b1:48x26 b2:48x20 b3:24x20 b4:24x26 b5:16x20 b6:16x20 b7:16x20 b8:12x20 b9:12x20 b10:12x20 b11:12x20"}
+ARRASTRE {"t":"CategoryPage","limites":[12,48,20,40,48,26],"alMinimo":"12x20","recortaAlMinimo":false,"alMaximo":"48x40","manija":true}
+ok {"t":"Contact","design":"Clásico","tamaños":"b1:48x52 b2:48x36 b3:24x40 b4:24x52"}
+ok {"t":"Contact","design":"Con borde","tamaños":"b1:48x52 b2:48x36 b3:24x41 b4:24x52"}
+ok {"t":"Contact","design":"Suave","tamaños":"b1:48x52 b2:48x36 b3:24x40 b4:24x52"}
+ok {"t":"Contact","design":"Intenso","tamaños":"b1:48x52 b2:48x36 b3:24x40 b4:24x52"}
+ok {"t":"Contact","design":"Minimal","tamaños":"b1:48x52 b2:48x36 b3:24x40 b4:24x52"}
+ARRASTRE {"t":"Contact","limites":[24,48,36,72,48,52],"alMinimo":"24x40","recortaAlMinimo":false,"alMaximo":"48x72","manija":true}
+ok {"t":"Faq","design":"Líneas simples","tamaños":"b1:48x56 b2:48x54 b3:24x48 b4:24x56 b5:16x45 b6:16x45 b7:16x45 b8:12x45 b9:12x45 b10:12x45 b11:12x45"}
+ok {"t":"Faq","design":"Acordeones enmarcados","tamaños":"b1:48x56 b2:48x54 b3:24x48 b4:24x56 b5:16x46 b6:16x46 b7:16x46 b8:12x45 b9:12x45 b10:12x45 b11:12x45"}
+ok {"t":"Faq","design":"Índice lateral","tamaños":"b1:48x56 b2:48x44 b3:24x39 b4:24x56 b5:16x48 b6:16x48 b7:16x48 b8:12x47 b9:12x47 b10:12x47 b11:12x47"}
+ARRASTRE {"t":"Faq","limites":[12,48,24,120,48,56],"alMinimo":"12x45","recortaAlMinimo":false,"alMaximo":"48x120","manija":true}
+ok {"t":"Footer","design":"Columnas","tamaños":"b1:48x32 b2:48x25 b3:24x25 b4:24x32"}
+ok {"t":"Footer","design":"Marca protagonista","tamaños":"b1:48x34 b2:48x34 b3:24x34 b4:24x34"}
+ok {"t":"Footer","design":"Bloque contenido","tamaños":"b1:48x32 b2:48x32 b3:24x32 b4:24x32"}
+ARRASTRE {"t":"Footer","limites":[24,48,14,60,48,32],"alMinimo":"24x25","recortaAlMinimo":false,"alMaximo":"48x60","manija":true}
+ok {"t":"Navbar","design":"Equilibrado","tamaños":"b1:48x12 b2:48x12 b3:24x12 b4:24x12"}
+ok {"t":"Navbar","design":"Marca al centro","tamaños":"b1:48x15 b2:48x15 b3:24x15 b4:24x15"}
+ok {"t":"Navbar","design":"Menú contenido","tamaños":"b1:48x13 b2:48x13 b3:24x13 b4:24x13"}
+ARRASTRE {"t":"Navbar","limites":[24,48,12,16,48,12],"alMinimo":"24x12","recortaAlMinimo":false,"alMaximo":"48x16","manija":true}
+ok {"t":"ProductGrid","design":"Lateral","tamaños":"b1:48x172 b2:48x172 b3:24x115 b4:24x115 b5:16x224 b6:16x224 b7:16x224 b8:12x198 b9:12x198 b10:12x198 b11:12x198"}
+ok {"t":"ProductGrid","design":"Enmarcada","tamaños":"b1:48x151 b2:48x151 b3:24x174 b4:24x174 b5:16x223 b6:16x223 b7:16x223 b8:12x200 b9:12x200 b10:12x200 b11:12x200"}
+ok {"t":"ProductGrid","design":"Flotante translúcida","tamaños":"b1:48x143 b2:48x143 b3:24x162 b4:24x162 b5:16x210 b6:16x210 b7:16x210 b8:12x183 b9:12x183 b10:12x183 b11:12x183"}
+ARRASTRE {"t":"ProductGrid","limites":[12,48,36,255,48,70],"alMinimo":"12x198","recortaAlMinimo":false,"alMaximo":"48x255","manija":true}
+ok {"t":"Testimonials","design":"Editorial","tamaños":"b1:48x56 b2:48x57 b3:24x54 b4:24x56 b5:16x65 b6:16x65 b7:16x65"}
+ok {"t":"Testimonials","design":"Enmarcada","tamaños":"b1:48x78 b2:48x78 b3:24x75 b4:24x75 b5:16x86 b6:16x86 b7:16x86"}
+ok {"t":"Testimonials","design":"Cita lateral","tamaños":"b1:48x78 b2:48x78 b3:24x75 b4:24x75 b5:16x86 b6:16x86 b7:16x86"}
+ARRASTRE {"t":"Testimonials","limites":[16,48,36,120,48,56],"alMinimo":"16x65","recortaAlMinimo":false,"alMaximo":"48x120","manija":true}
+ok {"t":"Text","design":"Clásico","tamaños":"b1:48x24 b2:48x12 b3:24x12 b4:24x24 b5:16x12 b8:12x15 b6:16x12 b7:16x12 b9:12x15 b10:12x15 b11:12x15"}
+ok {"t":"Text","design":"Con borde","tamaños":"b1:48x24 b2:48x12 b3:24x12 b4:24x24 b5:16x12 b8:12x15 b6:16x12 b7:16x12 b9:12x15 b10:12x15 b11:12x15"}
+ok {"t":"Text","design":"Suave","tamaños":"b1:48x24 b2:48x12 b3:24x12 b4:24x24 b5:16x12 b8:12x15 b6:16x12 b7:16x12 b9:12x15 b10:12x15 b11:12x15"}
+ok {"t":"Text","design":"Intenso","tamaños":"b1:48x24 b2:48x12 b3:24x12 b4:24x24 b5:16x12 b8:12x15 b6:16x12 b7:16x12 b9:12x15 b10:12x15 b11:12x15"}
+ok {"t":"Text","design":"Minimal","tamaños":"b1:48x24 b2:48x12 b3:24x12 b4:24x24 b5:16x12 b8:12x15 b6:16x12 b7:16x12 b9:12x15 b10:12x15 b11:12x15"}
+ARRASTRE {"t":"Text","limites":[12,48,12,96,24,24],"alMinimo":"12x15","recortaAlMinimo":false,"alMaximo":"48x96","manija":true}
+RESUMEN {"casos":45,"conRecorte":0,"errores":[]}
