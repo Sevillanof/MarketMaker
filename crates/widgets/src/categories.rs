@@ -13,6 +13,7 @@ use domain::{CategoryCount, CategoryFilterProps, Product, Widget};
 use leptos::prelude::*;
 
 use crate::tags::{count_badge, label_or, ProductFilter};
+use crate::Catalog;
 use crate::RenderCtx;
 
 pub(crate) fn render(widget: &Widget, ctx: &RenderCtx) -> AnyView {
@@ -47,16 +48,6 @@ impl ProductFilter {
     }
 }
 
-/// La primera foto de los productos de la categoría (y subcategoría).
-fn photo(products: &[Product], cat: &str, sub: &str) -> String {
-    products
-        .iter()
-        .filter(|p| domain::passes_category(p, cat, sub))
-        .find(|p| !p.image_url.is_empty())
-        .map(|p| p.image_url.clone())
-        .unwrap_or_default()
-}
-
 fn find<'a>(cats: &'a [CategoryCount], name: &str) -> Option<&'a CategoryCount> {
     cats.iter().find(|c| c.name == name)
 }
@@ -69,7 +60,12 @@ fn CategoryPage(
     products: Vec<Product>,
     editing: bool,
 ) -> impl IntoView {
-    let cats = store_categories(&products);
+    // Las categorías, su cantidad y su foto: de toda la tienda, que no
+    // tiene por qué estar entera en `products`.
+    let info = use_context::<Catalog>()
+        .and_then(|c| c.info())
+        .unwrap_or_else(|| domain::StoreCatalog::from_products(&products));
+    let cats = store_categories(info.categories.clone());
     if cats.is_empty() {
         return no_cats(editing);
     }
@@ -133,9 +129,9 @@ fn CategoryPage(
         }
     };
     let circle = {
-        let products = products.clone();
+        let info = info.clone();
         move |text: String, cat: String, sub: String, n: usize| {
-            let src = photo(&products, &cat, &sub);
+            let src = info.photo(&cat, &sub);
             let (pc, ps) = (cat.clone(), sub.clone());
             view! {
                 <button type="button" class="mk-circle"
@@ -148,7 +144,7 @@ fn CategoryPage(
             }
         }
     };
-    let total = products.len();
+    let total = info.total;
     let all_c = all.clone();
     let cats2 = cats.clone();
     let items = move || {
@@ -192,9 +188,9 @@ fn CategoryPage(
 }
 
 /// Las categorías de los productos en el orden que eligió la tienda.
-fn store_categories(products: &[domain::Product]) -> Vec<domain::CategoryCount> {
+fn store_categories(cats: Vec<domain::CategoryCount>) -> Vec<domain::CategoryCount> {
     let order = use_context::<domain::StoreInfo>()
         .map(|s| s.category_order)
         .unwrap_or_default();
-    domain::order_categories(domain::count_categories(products), &order, false)
+    domain::order_categories(cats, &order, false)
 }

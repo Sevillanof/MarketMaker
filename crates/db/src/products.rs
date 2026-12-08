@@ -96,6 +96,170 @@ pub async fn list_for_buyers(pool: &PgPool, tenant: Uuid) -> sqlx::Result<Vec<Pr
     Ok(rows.into_iter().map(Into::into).collect())
 }
 
+macro_rules! search_sql {
+    () => {
+        "(cardinality($2::text[]) = 0 OR translate(lower(
+                 name || ' ' || description || ' ' || array_to_string(tags, ' ')
+                 || ' ' || category || ' ' || subcategory),
+                 'áàäâéèëêíìïîóòöôúùüû', 'aaaaeeeeiiiioooouuuu') LIKE ALL($2::text[]))"
+    };
+}
+
+/// El `WHERE` de la tienda: lo que ven los compradores (visibles, sin los de
+/// ejemplo) de la tienda `$1`, con las palabras `$2`, alguna de las etiquetas
+/// `$3` (vacío: todas) y la categoría `$4` y subcategoría `$5` (vacías:
+/// todas). Filtra igual que `domain::passes_filter` y `passes_category`.
+macro_rules! buyer_where {
+    () => {
+        concat!(
+            "WHERE tenant_id = $1 AND visible AND NOT example AND ",
+            search_sql!(),
+            " AND (cardinality($3::text[]) = 0 OR tags && $3::text[])
+              AND ($4 = '' OR category = $4) AND ($5 = '' OR subcategory = $5) "
+        )
+    };
+}
+
+/// Una página de la tienda: los agotados al final y, dentro de cada grupo,
+/// el más nuevo primero (el orden de siempre de las cuadrículas), con
+/// cuántos hay en total para esa búsqueda. Si la página pedida queda más
+/// allá del final, devuelve la última.
+pub async fn buyer_page(
+    pool: &PgPool,
+    tenant: Uuid,
+    q: &domain::BuyerQuery,
+) -> sqlx::Result<domain::BuyerPage> {
+    let per_page = (q.per_page as usize).clamp(1, domain::BUYER_PAGE_MAX);
+    let patterns = like_patterns(&q.query);
+    let total: i64 = sqlx::query_scalar(concat!("SELECT count(*) FROM products ", buyer_where!()))
+        .bind(tenant)
+        .bind(&patterns)
+        .bind(&q.tags)
+        .bind(&q.category)
+        .bind(&q.sub)
+        .fetch_one(pool)
+        .await?;
+    let total = usize::try_from(total).unwrap_or(0);
+    let last = domain::page_count(total, per_page).saturating_sub(1);
+    let page = usize::try_from(q.page).unwrap_or(0).min(last);
+    let rows = sqlx::query_as::<_, Row>(concat!(
+        "SELECT ",
+        cols!(),
+        "FROM products ",
+        buyer_where!(),
+        "ORDER BY NOT in_stock, created_at DESC, id LIMIT $6 OFFSET $7"
+    ))
+    .bind(tenant)
+    .bind(&patterns)
+    .bind(&q.tags)
+    .bind(&q.category)
+    .bind(&q.sub)
+    .bind(per_page as i64)
+    .bind((page * per_page) as i64)
+    .fetch_all(pool)
+    .await?;
+    Ok(domain::BuyerPage {
+        products: rows.into_iter().map(Into::into).collect(),
+        total,
+        page: page as u32,
+    })
+}
+
+/// Los productos `ids` que ven los compradores (los que ya no están o se
+/// ocultaron no vienen).
+pub async fn buyer_by_ids(
+    pool: &PgPool,
+    tenant: Uuid,
+    ids: &[Uuid],
+) -> sqlx::Result<Vec<Product>> {
+    let rows = sqlx::query_as::<_, Row>(select!(
+        "FROM products WHERE tenant_id = $1 AND visible AND NOT example AND id = ANY($2)"
+    ))
+    .bind(tenant)
+    .bind(ids)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(Into::into).collect())
+}
+
+#[derive(FromRow)]
+struct PhotoRow {
+    category: String,
+    subcategory: String,
+    image_url: String,
+}
+
+/// Los números de la tienda para los compradores (ver
+/// [`domain::StoreCatalog`]), sin bajar los productos.
+pub async fn buyer_catalog(pool: &PgPool, tenant: Uuid) -> sqlx::Result<domain::StoreCatalog> {
+    let (total, max_price, max_with_cents): (i64, Option<i64>, Option<i64>) = sqlx::query_as(
+        "SELECT count(*), max(price_cents),
+                max(price_cents) FILTER (WHERE price_cents % 100 <> 0)
+         FROM products WHERE tenant_id = $1 AND visible AND NOT example",
+    )
+    .bind(tenant)
+    .fetch_one(pool)
+    .await?;
+    let pairs: Vec<(String, String, i64)> = sqlx::query_as(
+        "SELECT category, subcategory, count(*) FROM products
+         WHERE tenant_id = $1 AND visible AND NOT example AND category <> ''
+         GROUP BY category, subcategory",
+    )
+    .bind(tenant)
+    .fetch_all(pool)
+    .await?;
+    let mut categories = domain::categories_from_pairs(&pairs);
+    domain::sort_categories(&mut categories);
+    // La foto de la tienda, de cada categoría y de cada subcategoría: la del
+    // producto más nuevo que tiene foto.
+    let mut photos: Vec<domain::CategoryPhoto> = sqlx::query_as::<_, PhotoRow>(
+        "SELECT '' AS category, '' AS subcategory, image_url FROM products
+         WHERE tenant_id = $1 AND visible AND NOT example AND image_url <> ''
+         ORDER BY created_at DESC, id LIMIT 1",
+    )
+    .bind(tenant)
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .chain(
+        sqlx::query_as::<_, PhotoRow>(
+            "SELECT DISTINCT ON (category) category, '' AS subcategory, image_url FROM products
+             WHERE tenant_id = $1 AND visible AND NOT example AND image_url <> ''
+               AND category <> ''
+             ORDER BY category, created_at DESC, id",
+        )
+        .bind(tenant)
+        .fetch_all(pool)
+        .await?,
+    )
+    .chain(
+        sqlx::query_as::<_, PhotoRow>(
+            "SELECT DISTINCT ON (category, subcategory) category, subcategory, image_url
+             FROM products
+             WHERE tenant_id = $1 AND visible AND NOT example AND image_url <> ''
+               AND category <> '' AND subcategory <> ''
+             ORDER BY category, subcategory, created_at DESC, id",
+        )
+        .bind(tenant)
+        .fetch_all(pool)
+        .await?,
+    )
+    .map(|r| domain::CategoryPhoto {
+        category: r.category,
+        sub: r.subcategory,
+        image_url: r.image_url,
+    })
+    .collect();
+    photos.shrink_to_fit();
+    Ok(domain::StoreCatalog {
+        total: usize::try_from(total).unwrap_or(0),
+        max_price_cents: max_price.unwrap_or(0),
+        max_price_with_cents: max_with_cents.unwrap_or(0),
+        categories,
+        photos,
+    })
+}
+
 /// Los favoritos de `buyer` que se ven en la tienda, el último guardado
 /// primero.
 pub async fn list_favorites(
@@ -133,18 +297,30 @@ pub async fn list_all(pool: &PgPool, tenant: Uuid) -> sqlx::Result<Vec<Product>>
 /// `domain::product_matches`: sin mayúsculas ni tildes, todas las palabras.
 macro_rules! panel_where {
     () => {
-        "WHERE tenant_id = $1
-           AND (cardinality($2::text[]) = 0 OR translate(lower(
-                 name || ' ' || description || ' ' || array_to_string(tags, ' ')
-                 || ' ' || category || ' ' || subcategory),
-                 'áàäâéèëêíìïîóòöôúùüû', 'aaaaeeeeiiiioooouuuu') LIKE ALL($2::text[]))
+        concat!("WHERE tenant_id = $1
+           AND ", search_sql!(), "
            AND CASE $3
                  WHEN 1 THEN NOT (in_stock AND COALESCE(stock, 1) <> 0)
                  WHEN 2 THEN in_stock AND stock BETWEEN 1 AND 3
                  WHEN 3 THEN NOT visible
                  ELSE true
-               END "
+               END ")
     };
+}
+
+/// Las palabras de la búsqueda como patrones de `LIKE` (sin los comodines
+/// que el comprador haya escrito).
+fn like_patterns(query: &str) -> Vec<String> {
+    domain::search_patterns(query)
+        .into_iter()
+        .map(|w| {
+            let esc = w
+                .replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_");
+            format!("%{esc}%")
+        })
+        .collect()
 }
 
 /// Una página de la lista del panel (la más recién tocada primero) con
@@ -156,16 +332,7 @@ pub async fn page(
     q: &domain::ProductQuery,
     per_page: usize,
 ) -> sqlx::Result<domain::ProductPage> {
-    let patterns: Vec<String> = domain::search_patterns(&q.query)
-        .into_iter()
-        .map(|w| {
-            let esc = w
-                .replace('\\', "\\\\")
-                .replace('%', "\\%")
-                .replace('_', "\\_");
-            format!("%{esc}%")
-        })
-        .collect();
+    let patterns = like_patterns(&q.query);
     let filter = match q.filter {
         domain::ProductFilter::All => 0i32,
         domain::ProductFilter::Out => 1,

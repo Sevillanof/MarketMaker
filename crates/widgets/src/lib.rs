@@ -18,6 +18,7 @@ use ui::{Button, Card, Icon, Image, PriceWas};
 pub mod account;
 pub mod anim;
 pub mod cart;
+pub mod catalog;
 pub mod categories;
 pub mod mode;
 pub mod product_page;
@@ -27,6 +28,7 @@ pub use account::{
     FavoriteHeart, HeartIcon,
 };
 pub use anim::{AnimText, TextAnim};
+pub use catalog::{Catalog, CatalogApi, Fetch};
 pub use cart::{AddToCart, CardCartButton, Cart, CartBar, CartDrawer, CartNavButton, ItemName};
 pub use mode::{ModeButton, ModeFloat, StoreMode};
 pub use tags::{FilteredProducts, NwGrid, ProductFilter};
@@ -256,9 +258,20 @@ pub fn ProductDialog(
     let mut nodes = modal.nodes;
     nodes.sort_by_key(|n| (n.pos.y, n.pos.x));
     let nodes = StoredValue::new(nodes);
+    // El producto sale del catálogo: si no vino con la página (un enlace a
+    // un producto que no está entre los primeros), se pide al abrirlo.
+    let catalog = use_context::<Catalog>()
+        .unwrap_or_else(|| Catalog::new(&products.get_value(), None));
     let product = Memo::new(move |_| {
         let id = open.get()?;
-        products.with_value(|ps| ps.iter().find(|p| p.id == id).cloned())
+        catalog.product(&id)
+    });
+    Effect::new(move |_| {
+        if let Some(id) = open.get() {
+            if catalog.remote() && catalog.product(&id).is_none() {
+                catalog.ensure(&[id], || {});
+            }
+        }
     });
 
     Effect::new(move |_| {
@@ -621,11 +634,19 @@ pub fn ProductGridWidget(
     };
     // Todas las tarjetas usan el mismo tamaño de precio: el del precio más largo, así entra
     // en la tarjeta más angosta y las filas quedan alineadas.
-    let len = products
-        .iter()
-        .map(|p| ui::format_price(p.price_cents).chars().count())
-        .max()
-        .unwrap_or(9);
+    let len = match use_context::<Catalog>().and_then(|c| c.info()) {
+        // El precio más largo es el más alto, o el más alto con centavos.
+        Some(i) => [i.max_price_cents, i.max_price_with_cents]
+            .iter()
+            .map(|c| ui::format_price(*c).chars().count())
+            .max()
+            .unwrap_or(9),
+        None => products
+            .iter()
+            .map(|p| ui::format_price(p.price_cents).chars().count())
+            .max()
+            .unwrap_or(9),
+    };
     let style = format!(
         "{}--panel-a:{}%;--len:{len};",
         nw_colors(&props.bg, &props.ink),

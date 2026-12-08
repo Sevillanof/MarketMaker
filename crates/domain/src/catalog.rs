@@ -173,6 +173,126 @@ pub struct StoreProducts {
     pub store_url: String,
 }
 
+/// Cuántos productos como máximo devuelve una página de la tienda.
+pub const BUYER_PAGE_MAX: usize = 60;
+
+/// Qué página de una cuadrícula pide la tienda: lo que el comprador buscó o
+/// eligió (palabras, etiquetas, categoría) y qué página ve (desde 0, de a
+/// `per_page`). La busca y la recorta el servidor.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+pub struct BuyerQuery {
+    pub query: String,
+    pub tags: Vec<String>,
+    pub category: String,
+    pub sub: String,
+    pub page: u32,
+    pub per_page: u32,
+}
+
+impl BuyerQuery {
+    /// Sin búsqueda, etiquetas ni categoría: la tienda entera.
+    pub fn is_plain(&self) -> bool {
+        self.query.trim().is_empty() && self.tags.is_empty() && self.category.is_empty()
+    }
+}
+
+/// Una página de la tienda: los productos que se ven (los agotados al final)
+/// y cuántos hay en total con esa búsqueda.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct BuyerPage {
+    pub products: Vec<Product>,
+    pub total: usize,
+    /// La página que devolvió el servidor (la pedida, acomodada al total).
+    pub page: u32,
+}
+
+/// La primera foto de una categoría (y subcategoría) de la tienda.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct CategoryPhoto {
+    pub category: String,
+    pub sub: String,
+    pub image_url: String,
+}
+
+/// Los números de la tienda que las páginas necesitan sin bajar todos los
+/// productos: cuántos hay, el precio más alto y las categorías con su
+/// cantidad y su foto. Con esto se dibujan las categorías y el ancho de los
+/// precios; los productos se piden por páginas.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct StoreCatalog {
+    pub total: usize,
+    /// El precio más alto y el más alto de los que llevan centavos (se
+    /// escriben más largos): con los dos se sabe cuánto mide el precio más
+    /// largo de la tienda.
+    pub max_price_cents: i64,
+    pub max_price_with_cents: i64,
+    /// Más usada primero (ver [`count_categories`]).
+    pub categories: Vec<CategoryCount>,
+    pub photos: Vec<CategoryPhoto>,
+}
+
+impl StoreCatalog {
+    /// Lo mismo que arma el servidor, a partir de los productos (los tests
+    /// comparan las dos formas).
+    pub fn from_products(products: &[Product]) -> Self {
+        let mut photos: Vec<CategoryPhoto> = Vec::new();
+        let mut put = |category: &str, sub: &str, p: &Product| {
+            if !photos.iter().any(|f| f.category == category && f.sub == sub) {
+                photos.push(CategoryPhoto {
+                    category: category.to_string(),
+                    sub: sub.to_string(),
+                    image_url: p.image_url.clone(),
+                });
+            }
+        };
+        for p in products.iter().filter(|p| !p.image_url.is_empty()) {
+            put("", "", p);
+            if !p.category.is_empty() {
+                put(&p.category, "", p);
+                if !p.subcategory.is_empty() {
+                    put(&p.category, &p.subcategory, p);
+                }
+            }
+        }
+        Self {
+            total: products.len(),
+            max_price_cents: products.iter().map(|p| p.price_cents).max().unwrap_or(0),
+            max_price_with_cents: products
+                .iter()
+                .map(|p| p.price_cents)
+                .filter(|c| c % 100 != 0)
+                .max()
+                .unwrap_or(0),
+            categories: count_categories(products),
+            photos,
+        }
+    }
+
+    /// La primera foto de la categoría `cat` y subcategoría `sub` (vacías:
+    /// toda la tienda o toda la categoría); vacío si no hay.
+    pub fn photo(&self, cat: &str, sub: &str) -> String {
+        self.photos
+            .iter()
+            .find(|f| f.category == cat && f.sub == sub)
+            .map(|f| f.image_url.clone())
+            .unwrap_or_default()
+    }
+}
+
+/// Ordena las categorías y subcategorías como [`count_categories`]: la más
+/// usada primero y, a igual cantidad, por orden alfabético.
+pub fn sort_categories(cats: &mut [CategoryCount]) {
+    for c in cats.iter_mut() {
+        c.subs
+            .sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    }
+    cats.sort_by(|a, b| {
+        b.products
+            .cmp(&a.products)
+            .then_with(|| a.name.cmp(&b.name))
+    });
+}
+
 /// Las palabras que hay que encontrar en un producto para una búsqueda,
 /// sin mayúsculas ni tildes y en singular («tazas» busca «taza»): el
 /// producto tiene que contener todas. Es lo que usa [`product_matches`].

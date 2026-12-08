@@ -465,6 +465,20 @@ impl PageDoc {
 
     /// Todos los bloques, de todas las páginas y de la ficha. Los ids no se
     /// repiten.
+    /// Cuántos productos como máximo muestra una cuadrícula de la tienda
+    /// (la más grande de todas las páginas): con tantos alcanza para dibujar
+    /// la primera vista sin pedir más.
+    pub fn grid_limit(&self) -> usize {
+        self.all_nodes()
+            .filter_map(|n| match &n.widget {
+                Widget::ProductGrid(p) => usize::try_from(p.limit).ok(),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(12)
+            .clamp(1, BUYER_PAGE_MAX)
+    }
+
     pub fn all_nodes(&self) -> impl Iterator<Item = &Node> {
         self.nodes
             .iter()
@@ -924,6 +938,11 @@ pub struct PageView {
     /// La pausó su dueño: los compradores ven "Volvemos pronto".
     #[serde(default)]
     pub paused: bool,
+    /// Con esto, `products` es solo el comienzo de la tienda (lo primero que
+    /// se ve) y el resto se pide por páginas; los números de toda la tienda
+    /// van acá. Sin esto (el editor), `products` es la tienda entera.
+    #[serde(default)]
+    pub catalog: Option<StoreCatalog>,
 }
 
 /// Resultado de intentar guardar un documento.

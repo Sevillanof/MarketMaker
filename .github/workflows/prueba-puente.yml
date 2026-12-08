@@ -13,6 +13,8 @@ on:
       - style/**
       - crates/ui/**
       - crates/widgets/**
+      - crates/storefront/**
+      - crates/db/src/products.rs
       - crates/web/src/motion.rs
   workflow_dispatch:
 
@@ -61,6 +63,8 @@ jobs:
         run: |
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.52 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           cd "$GITHUB_WORKSPACE" && NODE_PATH=/tmp/pw/node_modules node .github/prueba-puente/probar.cjs
+      - name: La tienda pública con muchos productos
+        run: NODE_PATH=/tmp/pw/node_modules node .github/prueba-puente/tienda.cjs
       - name: Tamaños en el editor
         run: |
           cargo run -q -p domain --example widgets_json > /tmp/widgets.json
