@@ -57,7 +57,7 @@ jobs:
           echo '=== __wasm_split ==='; cat target/site/pkg/__wasm_split.*.js
       - name: Arrancar la app
         run: |
-          REGISTRO_ABIERTO=true APP_URL=http://127.0.0.1:3000 LEPTOS_ENV=PROD LEPTOS_SITE_ADDR=127.0.0.1:3000 \
+          REGISTRO_ABIERTO=true APP_URL=http://mkr.test:3000 LEPTOS_ENV=DEV LEPTOS_SITE_ADDR=127.0.0.1:3000 \
           LEPTOS_SITE_ROOT=target/site LEPTOS_OUTPUT_NAME=marketplace \
           nohup target/release/server > server.log 2>&1 &
           for i in $(seq 1 40); do curl -sf http://127.0.0.1:3000/entrar >/dev/null && break; sleep 2; done
