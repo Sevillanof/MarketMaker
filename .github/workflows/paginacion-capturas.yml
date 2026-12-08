@@ -47,7 +47,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: app
-          key: ${{ matrix.etiqueta }}
+          key: rel-${{ matrix.etiqueta }}
           cache-on-failure: true
       - name: cargo-leptos
         uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
@@ -55,13 +55,13 @@ jobs:
           tool: cargo-leptos
       - name: Compilar
         working-directory: app
-        run: cargo leptos build
+        run: cargo leptos build --release
       - name: Arrancar la app
         working-directory: app
         run: |
           REGISTRO_ABIERTO=true APP_URL=http://127.0.0.1:3000 LEPTOS_ENV=PROD LEPTOS_SITE_ADDR=127.0.0.1:3000 \
           LEPTOS_SITE_ROOT=target/site LEPTOS_OUTPUT_NAME=marketplace \
-          nohup target/debug/server > server.log 2>&1 &
+          nohup target/release/server > server.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/entrar >/dev/null && break; sleep 2; done
       - name: Capturar
         working-directory: app
