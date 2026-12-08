@@ -126,7 +126,7 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
             <body>
                 <App/>
                 // Reportar un problema: botón, selección de área y envío (ver `reports`).
-                <script src="/js/reportar.js?v=5" defer></script>
+                <script src="/js/reportar.js?v=6" defer></script>
             </body>
         </html>
     }
@@ -389,7 +389,7 @@ fn StoreSoon(name: String, owner: bool) -> impl IntoView {
 #[component]
 fn TestStoreTag() -> impl IntoView {
     view! {
-        <p class="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-40 rounded-full bg-neutral px-3 py-1.5 text-xs font-semibold text-neutral-content shadow-lg">
+        <p class="mk-test-tag pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-40 rounded-full bg-neutral px-3 py-1.5 text-xs font-semibold text-neutral-content shadow-lg">
             "Tienda de prueba: no se cobra ni se envía nada"
         </p>
     }
