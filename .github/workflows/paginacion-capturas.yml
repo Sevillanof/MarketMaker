@@ -55,7 +55,7 @@ jobs:
           tool: cargo-leptos
       - name: Compilar
         working-directory: app
-        run: cargo leptos build --release
+        run: cargo leptos build --release --split
       - name: Arrancar la app
         working-directory: app
         run: |
