@@ -184,25 +184,25 @@ pub fn App() -> impl IntoView {
                         <Route path=path!("datos") view={Smooth(leptos_router::Lazy::<StoreInfoRoute>::new())} ssr=SsrMode::Async/>
                     </ParentRoute>
                     <Route path=path!("/admin/uso") view={Smooth(leptos_router::Lazy::<UsageRoute>::new())} ssr=SsrMode::Async/>
-                    <Route path=path!("/comprar") view=Smooth(checkout::CheckoutPage) ssr=SsrMode::Async/>
-                    <Route path=path!("/terminos") view=Smooth(legal::TermsPage)/>
-                    <Route path=path!("/privacidad") view=Smooth(legal::PrivacyPage)/>
-                    <Route path=path!("/arrepentimiento") view=Smooth(regret::RegretPage) ssr=SsrMode::Async/>
-                    <Route path=path!("/pedido/:id") view=Smooth(checkout::OrderPage) ssr=SsrMode::Async/>
+                    <Route path=path!("/comprar") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/terminos") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/privacidad") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/arrepentimiento") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/pedido/:id") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
                     // La cuenta a secas abre los pedidos.
                     <Route path=path!("/mi-cuenta") view=Smooth(|| view! { <Redirect path="/mi-cuenta/pedidos"/> }) ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/entrar") view=Smooth(buyer_ui::BuyerEnterPage) ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/pedidos") view=Smooth(buyer_ui::BuyerOrdersPage) ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/pedidos/:id") view=Smooth(buyer_ui::BuyerOrderPage) ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/favoritos") view=Smooth(buyer_ui::BuyerFavoritesPage) ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/datos") view=Smooth(|| view! { <buyer_ui::BuyerProfilePage section="datos"/> }) ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/direcciones") view=Smooth(|| view! { <buyer_ui::BuyerProfilePage section="direcciones"/> }) ssr=SsrMode::Async/>
-                    <Route path=path!("/entrar/pase") view=Smooth(platform::PassPage) ssr=SsrMode::Async/>
-                    <Route path=path!("/dev/widgets") view=Smooth(dev::DevWidgetsPage)/>
-                    <Route path=path!("/dev/designs") view=Smooth(dev::DevDesignsPage)/>
-                    <Route path=path!("/dev/menus") view=Smooth(dev::DevMenusPage)/>
-                    <Route path=path!("/dev/bloque") view=Smooth(dev::DevBlockPage)/>
-                    <Route path=path!("/dev/skeleton") view=Smooth(dev::DevSkeletonPage)/>
+                    <Route path=path!("/mi-cuenta/entrar") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/pedidos") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/pedidos/:id") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/favoritos") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/datos") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/direcciones") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/entrar/pase") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/dev/widgets") view={Smooth(leptos_router::Lazy::<DevRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/dev/designs") view={Smooth(leptos_router::Lazy::<DevRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/dev/menus") view={Smooth(leptos_router::Lazy::<DevRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/dev/bloque") view={Smooth(leptos_router::Lazy::<DevRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/dev/skeleton") view={Smooth(leptos_router::Lazy::<DevRoute>::new())} ssr=SsrMode::Async/>
                     // Lo guardado sin publicar, para la vista de celular del editor.
                     <Route path=path!("/vista-previa") view=Smooth(DraftPreviewPage) ssr=SsrMode::Async/>
                     // Las demás páginas de la tienda (/ofertas, /categorias…).
@@ -830,6 +830,69 @@ impl leptos_router::LazyRoute for UsageRoute {
 
     fn view(_this: Self) -> AnyView {
         view! { <analytics::UsagePage/> }.into_any()
+    }
+}
+
+// Compra, cuenta del comprador, páginas legales, arrepentimiento y pase de
+// entrada: un solo trozo que se baja al visitar cualquiera de ellas. Una sola
+// ruta aparte (en vez de una por página) evita que el programa se parta en
+// decenas de archivitos que comparten código. Quien solo mira la tienda no
+// baja nada de esto.
+#[derive(Debug)]
+struct ShopRoute;
+
+#[leptos_router::lazy_route]
+impl leptos_router::LazyRoute for ShopRoute {
+    fn data() -> Self {
+        ShopRoute
+    }
+
+    fn view(_this: Self) -> AnyView {
+        let path = use_location().pathname;
+        (move || {
+            let p = path.get();
+            let p = p.trim_end_matches('/');
+            match p {
+                "/comprar" => view! { <checkout::CheckoutPage/> }.into_any(),
+                "/terminos" => view! { <legal::TermsPage/> }.into_any(),
+                "/privacidad" => view! { <legal::PrivacyPage/> }.into_any(),
+                "/arrepentimiento" => view! { <regret::RegretPage/> }.into_any(),
+                "/mi-cuenta/entrar" => view! { <buyer_ui::BuyerEnterPage/> }.into_any(),
+                "/mi-cuenta/pedidos" => view! { <buyer_ui::BuyerOrdersPage/> }.into_any(),
+                "/mi-cuenta/favoritos" => view! { <buyer_ui::BuyerFavoritesPage/> }.into_any(),
+                "/mi-cuenta/datos" => view! { <buyer_ui::BuyerProfilePage section="datos"/> }.into_any(),
+                "/mi-cuenta/direcciones" => view! { <buyer_ui::BuyerProfilePage section="direcciones"/> }.into_any(),
+                "/entrar/pase" => view! { <platform::PassPage/> }.into_any(),
+                _ if p.starts_with("/pedido/") => view! { <checkout::OrderPage/> }.into_any(),
+                _ if p.starts_with("/mi-cuenta/pedidos/") => view! { <buyer_ui::BuyerOrderPage/> }.into_any(),
+                _ => view! { <platform::NotAStore/> }.into_any(),
+            }
+        })
+        .into_any()
+    }
+}
+
+// Rutas de desarrollo (`/dev/…`): también en un solo trozo aparte.
+#[derive(Debug)]
+struct DevRoute;
+
+#[leptos_router::lazy_route]
+impl leptos_router::LazyRoute for DevRoute {
+    fn data() -> Self {
+        DevRoute
+    }
+
+    fn view(_this: Self) -> AnyView {
+        let path = use_location().pathname;
+        (move || match path.get().trim_end_matches('/') {
+            "/dev/widgets" => view! { <dev::DevWidgetsPage/> }.into_any(),
+            "/dev/designs" => view! { <dev::DevDesignsPage/> }.into_any(),
+            "/dev/menus" => view! { <dev::DevMenusPage/> }.into_any(),
+            "/dev/bloque" => view! { <dev::DevBlockPage/> }.into_any(),
+            "/dev/skeleton" => view! { <dev::DevSkeletonPage/> }.into_any(),
+            _ => view! { <platform::NotAStore/> }.into_any(),
+        })
+        .into_any()
     }
 }
 
