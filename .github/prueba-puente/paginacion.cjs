@@ -13,7 +13,7 @@ fs.mkdirSync(OUT, { recursive: true });
   // El puente avisa cuando la página terminó de cargar y de activarse.
   await ctx.addInitScript(() => { try { localStorage.mkAgent = '1'; } catch (e) {} });
   const p = await ctx.newPage();
-  const go = async (url) => { await p.goto(url, { waitUntil: 'load', timeout: 90000 }); await p.waitForFunction(() => window.agent, null, { timeout: 90000 }).catch(() => console.log('sin puente', url)); await p.waitForTimeout(2000); };
+  const go = async (url) => { await p.goto(url, { waitUntil: 'load', timeout: 120000 }); await p.waitForLoadState('networkidle', { timeout: 150000 }).catch(() => console.log('red no quieta', url)); await p.waitForFunction(() => window.agent, null, { timeout: 30000 }).catch(() => console.log('sin puente', url)); await p.waitForTimeout(2000); };
   const shot = async (name) => { await p.waitForTimeout(1500); await p.screenshot({ path: `${OUT}/${name}.png` }); console.log('captura', name); };
   await go(BASE + '/entrar?crear');
   await p.getByLabel('Email').fill('prueba@example.com');
@@ -49,7 +49,7 @@ fs.mkdirSync(OUT, { recursive: true });
     const q = await ctx.newPage();
     q.on('response', async (r) => { if (/\/api\//.test(r.url())) bytes += (await r.body().catch(() => Buffer.alloc(0))).length; });
     await q.goto(BASE + '/tienda/prueba/' + ruta, { waitUntil: 'load', timeout: 90000 });
-    await q.waitForTimeout(5000);
+    await q.waitForLoadState('networkidle', { timeout: 150000 }).catch(() => {});
     await q.close();
     console.log('BYTES', ruta, bytes);
   }
