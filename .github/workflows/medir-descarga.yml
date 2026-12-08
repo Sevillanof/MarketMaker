@@ -52,8 +52,9 @@ jobs:
             echo "- .js: $(ls target/site/pkg/*.js | wc -l) archivos, $(du -cb target/site/pkg/*.js.br | tail -1 | cut -f1) bytes"
             echo "- .css: $(ls target/site/pkg/*.css | wc -l) archivos, $(du -cb target/site/pkg/*.css.br | tail -1 | cut -f1) bytes"
             echo; echo '| archivo | bytes brotli |'; echo '|---|--:|'
-            for f in target/site/pkg/*.br; do echo "| $(basename "$f" .br) | $(stat -c %s "$f") |"; done | sort -t'|' -k3 -n -r | head -25
+            for f in target/site/pkg/*.br; do echo "| $(basename "$f" .br) | $(stat -c %s "$f") |"; done | sort -t'|' -k3 -n -r
           } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '=== __wasm_split ==='; cat target/site/pkg/__wasm_split.*.js
       - name: Arrancar la app
         run: |
           REGISTRO_ABIERTO=true APP_URL=http://127.0.0.1:3000 LEPTOS_ENV=PROD LEPTOS_SITE_ADDR=127.0.0.1:3000 \

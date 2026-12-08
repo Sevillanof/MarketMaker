@@ -43,6 +43,7 @@ async function medir(browser, nombre, url, { espera = '__mkReady', celular = fal
   rows.push({ nombre, pedidos: st.n, kb: Math.round(st.bytes / 1024), wasmKb: Math.round(st.wasm / 1024), segundos: +(listo / 1000).toFixed(1) });
   log(`${nombre}: ${st.n} pedidos, ${Math.round(st.bytes / 1024)} KB, andando a los ${(listo / 1000).toFixed(1)} s`);
   fs.writeFileSync(`${OUT}/descarga-${nombre.replace(/\W+/g, '_')}.json`, JSON.stringify(st.urls, null, 1));
+  log('PEDIDOS-' + nombre + ' ' + JSON.stringify(st.urls.map(([u, n]) => u.replace(/\.[A-Za-z0-9_-]{22}\./, '.') + ' ' + n)));
   await ctx.close();
 }
 
@@ -89,7 +90,7 @@ async function medir(browser, nombre, url, { espera = '__mkReady', celular = fal
   const st = counter(c2);
   let t0 = Date.now();
   await q.goto(BASE + '/tienda/prueba', { waitUntil: 'commit', timeout: 120000 });
-  await q.waitForFunction(() => window.agent && document.body.innerText.includes('Diseño'), null, { timeout: 120000 }).catch(() => {});
+  await q.waitForFunction(() => window.__mkReady === true && window.agent && document.body.innerText.includes('Diseño'), null, { timeout: 120000 }).catch(() => {});
   log(`panel inicio: ${st.n} pedidos, ${Math.round(st.bytes / 1024)} KB, a los ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   rows.push({ nombre: 'panel inicio', pedidos: st.n, kb: Math.round(st.bytes / 1024), wasmKb: Math.round(st.wasm / 1024), segundos: +((Date.now() - t0) / 1000).toFixed(1) });
   await q.waitForTimeout(8000); // el tiempo que alguien tarda en mirar el panel
@@ -98,11 +99,13 @@ async function medir(browser, nombre, url, { espera = '__mkReady', celular = fal
   await q.evaluate(() => agent.act({ steps: [{ ref: 'DiseñoAbre el editor', action: 'click' }] })).catch(() => {});
   await q.waitForTimeout(3000);
   if (pase2) await q.goto(pase2.replace('https://', 'http://'), { waitUntil: 'commit' }).catch(() => {});
-  await q.getByRole('button', { name: 'Cerrar asistente' }).waitFor({ timeout: 120000 }).catch(() => {});
+  log('pase: ' + pase2);
+  await q.waitForFunction(() => window.agent && window.agent.snapshot().some((c) => /Cerrar asistente/.test(c.name)), null, { timeout: 150000, polling: 500 }).catch((e) => log('editor no apareció: ' + e.message.slice(0, 100)));
   const seg = +((Date.now() - t0) / 1000).toFixed(1);
   rows.push({ nombre: 'panel → editor listo', pedidos: st.n - antes.n, kb: Math.round((st.bytes - antes.bytes) / 1024), wasmKb: Math.round((st.wasm - antes.wasm) / 1024), segundos: seg });
   log(`panel → editor listo: ${st.n - antes.n} pedidos, ${Math.round((st.bytes - antes.bytes) / 1024)} KB, ${seg} s desde el clic`);
   fs.writeFileSync(`${OUT}/descarga-editor.json`, JSON.stringify(st.urls, null, 1));
+  log('PEDIDOS-editor ' + JSON.stringify(st.urls.slice(antes.n).map(([u, n]) => u.replace(/\.[A-Za-z0-9_-]{22}\./, '.') + ' ' + n)));
   await b.close();
 
   const md = ['| Pantalla | Pedidos | KB bajados | de eso, programa (.wasm) | Segundos |', '|---|--:|--:|--:|--:|']
