@@ -581,7 +581,9 @@ fn CartQty(
                         q => cart.set(id, q - 1),
                     }
                 })>
-                {move || if card && qty() <= 1 { trash_icon().into_any() } else { view! { "−" }.into_any() }}
+                <ui::Morph key=Signal::derive(move || card && qty() <= 1)>
+                    {move || if card && qty() <= 1 { trash_icon().into_any() } else { view! { "−" }.into_any() }}
+                </ui::Morph>
             </button>
             <output class=out aria-live="polite">
                 {move || qty().to_string()}
@@ -930,7 +932,7 @@ pub fn CartBar() -> impl IntoView {
                     <p class="min-w-0 truncate text-sm">
                         <b>{move || products_label(cart.count())}</b><span class="max-sm:hidden">" en tu carrito"</span>
                     </p>
-                    <span class="ml-auto whitespace-nowrap text-lg font-bold">{move || format_price(cart.total_cents())}</span>
+                    <span class="ml-auto whitespace-nowrap text-lg font-bold" data-mk-roll>{move || format_price(cart.total_cents())}</span>
                     <button type="button" class="btn btn-primary" aria-haspopup="dialog" on:click=move |_| cart.open.set(true)>"Ver carrito"</button>
                 </div>
             </div>
@@ -1014,7 +1016,7 @@ pub fn CartDrawer(#[prop(optional)] in_checkout: bool) -> impl IntoView {
                         {free_goal.map(|goal| view! { <FreeShippingBar cart goal/> })}
                         <div class="flex justify-between text-sm text-base-content/75"><span>"Subtotal"</span><span>{move || format_price(cart.total_cents())}</span></div>
                         <div class="mt-1 flex justify-between text-sm text-base-content/75"><span>"Envío"</span><span>{shipping_hint()}</span></div>
-                        <div class="mk-cd-total"><span>{if shipping_in_total() { "Total" } else { "Total sin envío" }}</span><span>{move || format_price(cart.total_cents())}</span></div>
+                        <div class="mk-cd-total"><span>{if shipping_in_total() { "Total" } else { "Total sin envío" }}</span><span data-mk-roll>{move || format_price(cart.total_cents())}</span></div>
                         {if in_checkout {
                             view! {
                                 <button type="button" class="btn btn-primary btn-block mk-cd-cta" on:click=move |_| close()>"Seguir con la compra"</button>
@@ -1085,10 +1087,18 @@ fn CartRow(item: CartItem, cart: Cart) -> impl IntoView {
     let (line_color, line_size) = (line_color.to_string(), line_size.to_string());
     let variant = domain::variant_label(&line_color, &line_size);
     let base = domain::base_name(&product.name, &line_color, &line_size).to_string();
-    let remove = move || id.with_value(|id| cart.remove(id));
+    // La fila se va deslizando y fundiéndose; recién después se saca del carrito.
+    let leaving = RwSignal::new(false);
+    let remove = move || {
+        if leaving.get_untracked() {
+            return;
+        }
+        leaving.set(true);
+        set_timeout(move || id.with_value(|id| cart.remove(id)), std::time::Duration::from_millis(180));
+    };
     let remove_label = format!("Quitar {name} del carrito");
     view! {
-        <li class="mk-cd-row mk-row">
+        <li class="mk-cd-row mk-row" data-leaving=move || leaving.get().then_some("")>
             <div class="mk-cd-thumb">
                 <Image src=product.image_url.clone() alt="" fit=product.fit(&product.image_url)/>
             </div>

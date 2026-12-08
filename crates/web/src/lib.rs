@@ -127,6 +127,8 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
                 <App/>
                 // Reportar un problema: botón, selección de área y envío (ver `reports`).
                 <script src="/js/reportar.js?v=6" defer></script>
+                // Microinteracciones (números que ruedan: `data-mk-roll`).
+                <script src="/js/micro.js?v=1" defer></script>
             </body>
         </html>
     }
