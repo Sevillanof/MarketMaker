@@ -39,7 +39,82 @@ fn page_view(
         test_store: false,
         coupons: Vec::new(),
         paused: false,
+        catalog: None,
     })
+}
+
+/// El comienzo de la tienda para los compradores: la primera página de la
+/// cuadrícula más grande (los agotados al final) y los números de toda la
+/// tienda. Si la dirección trae `?ver=<producto>` (un enlace compartido),
+/// también ese producto, para que el título y la foto al compartir sean los
+/// suyos. El resto se pide por páginas (ver [`store_products`]).
+#[cfg(feature = "ssr")]
+async fn store_start(
+    pool: &db::Pool,
+    tenant: uuid::Uuid,
+    doc: &PageDoc,
+) -> Result<(Vec<domain::Product>, domain::StoreCatalog), ServerFnError> {
+    let first = db::products::buyer_page(
+        pool,
+        tenant,
+        &domain::BuyerQuery {
+            per_page: doc.grid_limit() as u32,
+            ..Default::default()
+        },
+    )
+    .await
+    .map_err(internal)?;
+    let mut products = first.products;
+    // Solo cuando la página se arma en el servidor: `?ver=` está en la dirección.
+    let shared = use_context::<http::request::Parts>()
+        .and_then(|parts| {
+            parts
+                .uri
+                .query()?
+                .split('&')
+                .find_map(|kv| kv.strip_prefix("ver="))
+                .and_then(|id| id.parse::<uuid::Uuid>().ok())
+        })
+        .filter(|id| !products.iter().any(|p| p.id == id.to_string()));
+    if let Some(id) = shared {
+        products.extend(
+            db::products::buyer_by_ids(pool, tenant, &[id])
+                .await
+                .map_err(internal)?,
+        );
+    }
+    let catalog = db::products::buyer_catalog(pool, tenant)
+        .await
+        .map_err(internal)?;
+    Ok((products, catalog))
+}
+
+/// Una página de la tienda: lo que el comprador buscó o eligió, de a
+/// `per_page` productos, con el total (ver [`domain::BuyerQuery`]).
+#[server(input = Json)]
+pub async fn store_products(q: domain::BuyerQuery) -> Result<domain::BuyerPage, ServerFnError> {
+    let pool = pool()?;
+    let tenant = crate::auth::current_tenant().await?;
+    db::products::buyer_page(&pool, tenant.id, &q)
+        .await
+        .map_err(internal)
+}
+
+/// Los productos `ids` que se ven en la tienda: lo que el carrito y las
+/// fichas necesitan cuando el producto no está en lo que ya se bajó. Los que
+/// ya no están no vienen.
+#[server(input = Json)]
+pub async fn store_products_by_ids(ids: Vec<String>) -> Result<Vec<domain::Product>, ServerFnError> {
+    let pool = pool()?;
+    let tenant = crate::auth::current_tenant().await?;
+    let ids: Vec<uuid::Uuid> = ids
+        .iter()
+        .take(domain::BUYER_PAGE_MAX * 2)
+        .filter_map(|i| i.parse().ok())
+        .collect();
+    db::products::buyer_by_ids(&pool, tenant.id, &ids)
+        .await
+        .map_err(internal)
 }
 
 /// Los cupones de la tienda que sirven hoy (para el bloque Cupón).
@@ -68,13 +143,14 @@ pub async fn load_page(slug: String) -> Result<PageView, ServerFnError> {
         .await
         .map_err(internal)?
         .ok_or_else(|| ServerFnError::new(format!("no existe la página {slug}")))?;
-    let products = db::products::list_for_buyers(&pool, tenant.id)
-        .await
-        .map_err(internal)?;
     let store = db::auth::store_info(&pool, tenant.id)
         .await
         .map_err(internal)?;
-    let mut view = page_view(page, products, store)?;
+    let mut view = page_view(page, Vec::new(), store)?;
+    (view.products, view.catalog) = {
+        let (products, catalog) = store_start(&pool, tenant.id, &view.doc).await?;
+        (products, Some(catalog))
+    };
     view.test_store = crate::mp::is_test_store(&tenant.slug);
     view.coupons = active_coupons(&pool, tenant.id).await?;
     view.paused = db::auth::store_paused(&pool, tenant.id)
@@ -116,13 +192,14 @@ pub async fn load_preview(slug: String) -> Result<PageView, ServerFnError> {
         .await
         .map_err(internal)?
         .ok_or_else(|| ServerFnError::new(format!("no existe la página {slug}")))?;
-    let products = db::products::list_for_buyers(&pool, tenant.id)
-        .await
-        .map_err(internal)?;
     let store = db::auth::store_info(&pool, tenant.id)
         .await
         .map_err(internal)?;
-    let mut view = page_view(page, products, store)?;
+    let mut view = page_view(page, Vec::new(), store)?;
+    (view.products, view.catalog) = {
+        let (products, catalog) = store_start(&pool, tenant.id, &view.doc).await?;
+        (products, Some(catalog))
+    };
     view.coupons = active_coupons(&pool, tenant.id).await?;
     Ok(view)
 }

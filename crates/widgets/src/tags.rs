@@ -10,7 +10,7 @@
 use domain::Product;
 use leptos::prelude::*;
 
-use crate::ProductCard;
+use crate::{Catalog, ProductCard};
 
 /// Lo que eligió el comprador para ver, por contexto: las cuadrículas de la
 /// página muestran solo esos productos. Está en la tienda y en la vista
@@ -180,9 +180,17 @@ impl Default for ProductFilter {
     }
 }
 
+/// Lo que el comprador eligió en la cuadrícula: etiquetas, búsqueda,
+/// categoría y subcategoría.
+type Picked = (Vec<String>, String, String, String);
+
 /// Los productos de una cuadrícula: los que pasan el filtro, de a `limit`
 /// por página, con un aviso arriba de qué se está viendo. Con `paged`, si
 /// hay más de `limit` abajo aparecen los números de página.
+///
+/// `products` es la tienda entera o, si el [`Catalog`] es del servidor, solo
+/// su comienzo: ahí cada búsqueda, categoría o página nueva se pide al
+/// servidor, y mientras llega se sigue viendo lo anterior.
 #[component]
 pub fn FilteredProducts(
     products: Vec<Product>,
@@ -194,44 +202,42 @@ pub fn FilteredProducts(
     /// Paginar en lugar de cortar en `limit`.
     #[prop(default = false)]
     paged: bool,
-    /// El filtro de la página, cuando `filter` es uno propio (las pestañas):
-    /// la búsqueda y la categoría del menú valen también acá. Si no, al
-    /// buscar la pantalla baja a una cuadrícula que no cambió.
-    #[prop(optional_no_strip)]
-    outer: Option<ProductFilter>,
     /// Con esto, las tarjetas y la cuadrícula son las de los diseños nuevos
     /// (`nw-products`): columnas, categoría, cuotas y corazón.
     #[prop(optional_no_strip)]
     nw: Option<NwGrid>,
 ) -> impl IntoView {
-    let empty = products.is_empty();
+    let catalog = use_context::<Catalog>().filter(Catalog::remote);
+    let store_total = catalog
+        .and_then(|c| c.info())
+        .map_or(products.len(), |i| i.total);
+    let empty = store_total == 0;
     let limit = limit.max(1);
     // Las columnas se reparten según cuántos productos hay: si no, con 4
     // productos en una fila de 6 columnas queda un tercio vacío.
-    let shown_count = products.len().min(limit);
+    let shown_count = store_total.min(limit);
     let few = (1..=3).contains(&shown_count) && limit >= 4;
     // Los agotados van al final (el orden entre los demás se mantiene).
     let mut products = products;
     products.sort_by_key(|p| !p.in_stock);
     let products = StoredValue::new(products);
-    let chosen = move || filter.map_or_else(Default::default, |f| (f.tags.get(), f.query.get()));
-    let category =
-        move || filter.map_or_else(Default::default, |f| (f.category.get(), f.sub.get()));
-    let outer_chosen =
-        move || outer.map_or_else(Default::default, |f| (f.tags.get(), f.query.get()));
-    let outer_category =
-        move || outer.map_or_else(Default::default, |f| (f.category.get(), f.sub.get()));
+    let picked = move || -> Picked {
+        filter.map_or_else(Default::default, |f| {
+            let (cat, sub) = (f.category.get(), f.sub.get());
+            (f.tags.get(), f.query.get(), cat, sub)
+        })
+    };
+    // En la tienda entera, los que pasan el filtro. Con el catálogo del
+    // servidor no se filtra acá: lo hace el servidor (ver más abajo).
     let matching = Memo::new(move |_| {
-        let (tags, query) = chosen();
-        let (cat, sub) = category();
-        let (otags, oquery) = outer_chosen();
-        let (ocat, osub) = outer_category();
+        if catalog.is_some() {
+            return Vec::new();
+        }
+        let (tags, query, cat, sub) = picked();
         products.with_value(|ps| {
             ps.iter()
                 .filter(|p| domain::passes_filter(p, &tags, &query))
                 .filter(|p| domain::passes_category(p, &cat, &sub))
-                .filter(|p| domain::passes_filter(p, &otags, &oquery))
-                .filter(|p| domain::passes_category(p, &ocat, &osub))
                 .cloned()
                 .collect::<Vec<_>>()
         })
@@ -245,26 +251,57 @@ pub fn FilteredProducts(
         }
         _ => (RwSignal::new(0), false),
     };
+    // Lo que trajo el servidor para lo elegido (con qué filtro se pidió, para
+    // que el aviso de arriba hable de lo mismo que se ve), si no es el
+    // comienzo de la tienda.
+    let fetched = RwSignal::new(None::<(Picked, domain::BuyerPage)>);
+    let busy = RwSignal::new(false);
+    let failed = RwSignal::new(false);
+    if let Some(catalog) = catalog {
+        Effect::new(move |prev: Option<Picked>| {
+            let key = picked();
+            let mut n = page.get();
+            // Otro filtro: vuelve a la primera página (la primera vez no, así
+            // se respeta la `?pagina=` con la que se entró).
+            let changed = prev.as_ref().is_some_and(|p| *p != key);
+            if changed && n != 0 {
+                page.set(0);
+                n = 0;
+            }
+            let typed = prev.as_ref().is_some_and(|p| p.1 != key.1) && !key.1.trim().is_empty();
+            fetch_picked(catalog, key.clone(), n, limit, page, fetched, busy, failed, typed);
+            key
+        });
+    }
+    let total = move || match catalog {
+        Some(_) => fetched.with(|f| f.as_ref().map_or(store_total, |(_, p)| p.total)),
+        None => matching.with(Vec::len),
+    };
     let pages = move || {
         if paged {
-            domain::page_count(matching.with(Vec::len), limit)
+            domain::page_count(total(), limit)
         } else {
             1
         }
     };
     let current = move || page.get().min(pages() - 1);
-    // Otro filtro: vuelve a la primera página (la primera vez no, así se
-    // respeta la `?pagina=` con la que se entró).
-    Effect::new(move |seen: Option<()>| {
-        chosen();
-        category();
-        outer_chosen();
-        outer_category();
-        if seen.is_some() {
-            page.set(0);
-        }
-    });
+    if catalog.is_none() {
+        // Otro filtro: vuelve a la primera página (la primera vez no, así se
+        // respeta la `?pagina=` con la que se entró).
+        Effect::new(move |seen: Option<()>| {
+            picked();
+            if seen.is_some() {
+                page.set(0);
+            }
+        });
+    }
     let shown = move || {
+        if catalog.is_some() {
+            return match fetched.get() {
+                Some((_, p)) => p.products,
+                None => products.with_value(|ps| ps.iter().take(limit).cloned().collect()),
+            };
+        }
         let skip = current() * limit;
         matching.with(|ps| {
             ps.iter()
@@ -274,27 +311,28 @@ pub fn FilteredProducts(
                 .collect::<Vec<_>>()
         })
     };
-    let notice =
-        move || {
-            // Con el filtro de la página encima, el aviso habla de ese (el propio
-            // ya se ve en las pestañas). Cuenta lo mismo que se muestra.
-            let (tags, query) = if outer.is_some() {
-                outer_chosen()
-            } else {
-                chosen()
-            };
-            let text = domain::filter_summary(matching.with(Vec::len), &tags, &query)?;
-            (summary || outer.is_some()).then(|| view! {
+    let notice = move || {
+        // Cuenta lo mismo que se muestra: con el servidor, lo del filtro
+        // con el que se pidió lo que se ve.
+        let (tags, query) = match catalog {
+            Some(_) => fetched.with(|f| f.as_ref().map(|(k, _)| (k.0.clone(), k.1.clone()))),
+            None => None,
+        }
+        .unwrap_or_else(|| {
+            let (tags, query, _, _) = picked();
+            if catalog.is_some() { (Vec::new(), String::new()) } else { (tags, query) }
+        });
+        let text = domain::filter_summary(total(), &tags, &query)?;
+        summary.then(|| view! {
             <p class="mk-filtered -mt-1 flex flex-wrap items-center gap-x-3 text-sm opacity-80">
                 <span>{text}</span>
                 <button type="button" class="link link-hover font-medium"
                     on:click=move |_| {
                         if let Some(f) = filter { f.clear(); }
-                        if let Some(f) = outer { f.clear(); }
                     }>"Ver todos"</button>
             </p>
         })
-        };
+    };
     let grid = NodeRef::<leptos::html::Div>::new();
     let go = move |n: usize| {
         page.set(n);
@@ -319,7 +357,8 @@ pub fn FilteredProducts(
         // de una fila de 4 y quedan centradas: si no, cada una ocupa media pantalla.
         {match nw {
             Some(g) => view! {
-                <div node_ref=grid class="nw-products" style=format!("--n:{}", g.cols)>
+                <div node_ref=grid class="nw-products" style=format!("--n:{}", g.cols)
+                    class:mk-fetching=move || busy.get() aria-busy=move || busy.get().to_string()>
                     {move || shown().into_iter().map(|p| view! {
                         <crate::product_page::NwCard product=p show_category=g.show_category
                             show_installments=g.show_installments favorite=g.favorite
@@ -329,12 +368,89 @@ pub fn FilteredProducts(
             }.into_any(),
             None => view! {
                 <div node_ref=grid class=format!("mk-pgrid grid min-h-0 flex-1 auto-rows-fr scroll-mt-20 gap-3 {}{}", fill_cols(shown_count), if few { " mk-pgrid-few" } else { "" })
+                    class:mk-fetching=move || busy.get() aria-busy=move || busy.get().to_string()
                     style=few.then(|| format!("--mk-few: {shown_count}"))>
                     {move || shown().into_iter().map(|p| view! { <ProductCard product=p show_price=true/> }).collect_view()}
                 </div>
             }.into_any(),
         }}
+        {move || failed.get().then(|| view! {
+            <p class="text-sm text-error" role="status">"No pudimos cargar los productos. Probá de nuevo en un momento."</p>
+        })}
         {move || (pages() > 1).then(|| view! { <Pager current=current() pages=pages() go/> })}
+    }
+}
+
+/// Pide al servidor la página `n` de lo elegido (`key`) y deja el resultado
+/// en `fetched`. Sin filtro y en la primera página no pide nada: se ve el
+/// comienzo de la tienda que ya vino con la página. Una respuesta vieja
+/// (el comprador ya cambió de idea) se descarta. Lo que se escribe en el
+/// buscador espera un momento a que termine de tipear.
+#[allow(clippy::too_many_arguments)]
+fn fetch_picked(
+    catalog: Catalog,
+    key: Picked,
+    n: usize,
+    limit: usize,
+    page: RwSignal<usize>,
+    fetched: RwSignal<Option<(Picked, domain::BuyerPage)>>,
+    busy: RwSignal<bool>,
+    failed: RwSignal<bool>,
+    typed: bool,
+) {
+    thread_local! {
+        static LATEST: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
+    let _ = (page, limit);
+    let (tags, query, category, sub) = key.clone();
+    let mine = LATEST.with(|l| {
+        l.set(l.get().wrapping_add(1));
+        l.get()
+    });
+    failed.set(false);
+    if tags.is_empty() && query.trim().is_empty() && category.is_empty() && n == 0 {
+        fetched.set(None);
+        busy.set(false);
+        return;
+    }
+    busy.set(true);
+    let q = domain::BuyerQuery {
+        query,
+        tags,
+        category,
+        sub,
+        page: n as u32,
+        per_page: limit as u32,
+    };
+    let run = move || {
+        if LATEST.with(|l| l.get()) != mine {
+            return;
+        }
+        let Some(request) = catalog.fetch_page(q) else {
+            return;
+        };
+        leptos::task::spawn_local(async move {
+            let answer = request.await;
+            if LATEST.with(|l| l.get()) != mine {
+                return;
+            }
+            _ = busy.try_set(false);
+            match answer {
+                Ok(p) => {
+                    catalog.remember(&p.products);
+                    if p.page as usize != n {
+                        _ = page.try_set(p.page as usize);
+                    }
+                    _ = fetched.try_set(Some((key, p)));
+                }
+                Err(_) => _ = failed.try_set(true),
+            }
+        });
+    };
+    if typed {
+        set_timeout(run, std::time::Duration::from_millis(250));
+    } else {
+        run();
     }
 }
 

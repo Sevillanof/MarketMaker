@@ -146,6 +146,24 @@ pub fn App() -> impl IntoView {
         }
     })));
 
+    // La tienda baja solo el comienzo de sus productos y pide el resto acá.
+    provide_context(widgets::CatalogApi {
+        page: |q| {
+            Box::pin(async move {
+                server::store_products(q)
+                    .await
+                    .map_err(|e| e.to_string())
+            })
+        },
+        by_ids: |ids| {
+            Box::pin(async move {
+                server::store_products_by_ids(ids)
+                    .await
+                    .map_err(|e| e.to_string())
+            })
+        },
+    });
+
     provide_context(panel::NavCache(RwSignal::new(None)));
     // Avisos de toda la app («Producto guardado», «Banner borrado · Deshacer»…).
     ui::provide_notifier();

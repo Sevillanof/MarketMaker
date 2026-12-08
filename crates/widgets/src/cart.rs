@@ -11,6 +11,8 @@ use domain::Product;
 use leptos::prelude::*;
 use ui::{format_price, Image};
 
+use crate::catalog::Catalog;
+
 /// Clave del carrito en `localStorage`.
 pub const STORAGE_KEY: &str = "mm_cart";
 /// Clave de lo que el comprador vio en su carrito (nombre y precio de cada
@@ -23,7 +25,7 @@ pub const MAX_QTY: u32 = 99;
 #[derive(Clone, Copy)]
 pub struct Cart {
     lines: RwSignal<Vec<(String, u32)>>,
-    products: StoredValue<Vec<Product>>,
+    catalog: Catalog,
     /// El cajón del carrito está abierto.
     pub open: RwSignal<bool>,
     /// Lo último que se quitó, para poder deshacerlo un rato.
@@ -138,12 +140,10 @@ pub struct CartItem {
 impl Cart {
     /// Crea el carrito, lo lee del navegador al hidratar, lo guarda en cada
     /// cambio y lo deja en el contexto.
-    pub fn provide(products: Vec<Product>) -> Self {
-        // Cada combinación de color y talle es un renglón propio.
-        let products: Vec<Product> = products.iter().flat_map(Product::sellable).collect();
+    pub fn provide(catalog: Catalog) -> Self {
         let cart = Self {
             lines: RwSignal::new(Vec::new()),
-            products: StoredValue::new(products),
+            catalog,
             open: RwSignal::new(false),
             removed: RwSignal::new(None),
             changes: RwSignal::new(Vec::new()),
@@ -161,16 +161,28 @@ impl Cart {
             let current = lines.get();
             if !loaded.get_value() {
                 loaded.set_value(true);
-                if let Some(saved) = storage().and_then(|s| s.get_item(STORAGE_KEY).ok().flatten())
-                {
+                let saved = storage()
+                    .and_then(|s| s.get_item(STORAGE_KEY).ok().flatten())
+                    .map(|s| parse(&s))
+                    .unwrap_or_default();
+                if saved.is_empty() {
+                    ready.set(true);
+                    return;
+                }
+                // Los productos del carrito que la página no trajo se piden
+                // antes de compararlos con la tienda de hoy.
+                let ids: Vec<String> = saved.iter().map(|(id, _)| id.clone()).collect();
+                cart.catalog.ensure(&ids, move || {
                     // Si ahora quedan menos unidades, se deja lo que hay.
                     let seen = storage()
                         .and_then(|s| s.get_item(SEEN_KEY).ok().flatten())
                         .map(|s| parse_seen(&s))
                         .unwrap_or_default();
-                    let (mut saved, changes) = cart
-                        .products
-                        .with_value(|ps| reconcile(parse(&saved), &seen, ps));
+                    let known: Vec<Product> = saved
+                        .iter()
+                        .filter_map(|(id, _)| cart.catalog.line(id))
+                        .collect();
+                    let (mut saved, changes) = reconcile(saved, &seen, &known);
                     if !changes.is_empty() {
                         let float = cart.changes_float;
                         set_timeout(
@@ -184,8 +196,8 @@ impl Cart {
                         *q = (*q).min(max);
                     }
                     lines.set(saved);
-                }
-                ready.set(true);
+                    ready.set(true);
+                });
                 return;
             }
             if let Some(s) = storage() {
@@ -206,8 +218,9 @@ impl Cart {
     /// Cuántas unidades de un producto se pueden llevar: las que quedan si
     /// la tienda las cuenta, y nunca más de [`MAX_QTY`].
     pub fn limit(&self, id: &str) -> u32 {
-        self.products
-            .with_value(|ps| ps.iter().find(|p| p.id == id).and_then(|p| p.stock))
+        self.catalog
+            .line(id)
+            .and_then(|p| p.stock)
             .map_or(MAX_QTY, |s| s.min(MAX_QTY))
     }
 
@@ -247,10 +260,7 @@ impl Cart {
             return;
         };
         let qty = self.qty_of(id);
-        let name = self
-            .products
-            .with_value(|ps| ps.iter().find(|p| p.id == id).map(|p| p.name.clone()))
-            .unwrap_or_default();
+        let name = self.catalog.line(id).map(|p| p.name).unwrap_or_default();
         let token = self
             .removed
             .with_untracked(|r| r.as_ref().map_or(0, |r| r.token + 1));
@@ -290,15 +300,13 @@ impl Cart {
     /// se agregaron.
     pub fn items(&self) -> Vec<CartItem> {
         let lines = self.lines.get();
-        self.products.with_value(|ps| {
-            lines
-                .into_iter()
-                .filter_map(|(id, qty)| {
-                    let product = ps.iter().find(|p| p.id == id)?.clone();
-                    Some(CartItem { product, qty })
-                })
-                .collect()
-        })
+        lines
+            .into_iter()
+            .filter_map(|(id, qty)| {
+                let product = self.catalog.line(&id)?;
+                Some(CartItem { product, qty })
+            })
+            .collect()
     }
 
     /// Unidades que se pueden comprar (sin las agotadas).

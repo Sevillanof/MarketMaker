@@ -628,3 +628,9 @@
    también en los temas oscuros; daisyUI la dejaba casi del color del fondo. */
 .mk-pager .btn:disabled, .mk-pager .btn[disabled] { color: inherit; opacity: .5; background: transparent; border-color: transparent; }
 .mk-pager .btn-ghost:not(:disabled) { color: inherit; }
+
+/* Mientras llega otra página o una búsqueda de la tienda se sigue viendo lo
+   anterior, apenas más tenue: nunca queda la cuadrícula vacía ni se mueve. */
+.nw-products, .mk-pgrid { transition: opacity .15s ease; }
+.mk-fetching { opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .nw-products, .mk-pgrid { transition: none; } }

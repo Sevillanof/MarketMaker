@@ -16,6 +16,7 @@ pub fn StorefrontPage(view: PageView, #[prop(into)] path: String) -> impl IntoVi
         products,
         store,
         coupons,
+        catalog: store_catalog,
         ..
     } = view;
     // El bloque Cupón se ve solo con un cupón que sirve hoy.
@@ -27,11 +28,15 @@ pub fn StorefrontPage(view: PageView, #[prop(into)] path: String) -> impl IntoVi
     // Nombre, logo y contacto: el menú y el pie los usan si quedan vacíos.
     provide_context(store);
     let page = doc.page_index(&path);
-    let mut categories: Vec<String> = products
-        .iter()
-        .map(|p| p.category.clone())
-        .filter(|c| !c.is_empty())
-        .collect();
+    let mut categories: Vec<String> = match &store_catalog {
+        // Con la tienda por páginas, las categorías vienen contadas.
+        Some(info) => info.categories.iter().map(|c| c.name.clone()).collect(),
+        None => products
+            .iter()
+            .map(|p| p.category.clone())
+            .filter(|c| !c.is_empty())
+            .collect(),
+    };
     categories.sort();
     categories.dedup();
     // Primero las que la tienda ordenó en "Categorías".
@@ -59,7 +64,8 @@ pub fn StorefrontPage(view: PageView, #[prop(into)] path: String) -> impl IntoVi
     // Lo que el comprador eligió en los filtros por etiqueta (ver `widgets::tags`).
     ProductFilter::provide_from_url();
     // Carrito del comprador, guardado en su navegador (ver `widgets::cart`).
-    Cart::provide(products.clone());
+    let catalog = widgets::Catalog::provide(&products, store_catalog);
+    Cart::provide(catalog);
     // El menú y el pie no muestran enlaces a páginas que la tienda no tiene.
     provide_context(widgets::StorePaths(doc.page_paths()));
     let ctx = RenderCtx {

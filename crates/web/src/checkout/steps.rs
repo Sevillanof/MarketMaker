@@ -4,7 +4,7 @@ use super::*;
 
 #[component]
 pub(crate) fn Checkout(view: PageView, info: CheckoutInfo) -> impl IntoView {
-    let cart = Cart::provide(view.products.clone());
+    let cart = Cart::provide(widgets::Catalog::provide(&view.products, view.catalog.clone()));
     let d = StoredValue::new(info.delivery);
     let first = if d.with_value(|d| d.shipping_enabled) {
         Delivery::Shipping

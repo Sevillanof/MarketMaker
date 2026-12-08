@@ -47,7 +47,7 @@ pub fn OrderPage() -> impl IntoView {
 
 #[component]
 pub(crate) fn Receipt(view: PageView, r: OrderReceipt) -> impl IntoView {
-    let cart = Cart::provide(view.products.clone());
+    let cart = Cart::provide(widgets::Catalog::provide(&view.products, view.catalog.clone()));
     let OrderReceipt {
         store_name,
         order,

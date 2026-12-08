@@ -209,3 +209,117 @@ async fn panel_page_searches_filters_and_clamps(pool: PgPool) {
     assert_eq!(stats.tags[0].tag, "verano");
     assert_eq!(stats.tags[0].products, 30);
 }
+
+fn buyer_item(name: &str, tags: &[&str], category: &str, sub: &str, cents: i64) -> Product {
+    Product {
+        subcategory: sub.into(),
+        price_cents: cents,
+        description: "Hecho a mano".into(),
+        ..item(name, tags, category)
+    }
+}
+
+/// La tienda por páginas filtra, ordena y cuenta igual que la tienda entera
+/// en memoria (lo que hacía antes el navegador).
+#[sqlx::test(migrations = "../../migrations")]
+async fn buyer_pages_match_the_in_memory_filter(pool: PgPool) {
+    let t = tenant(&pool, "ana").await;
+    let mut all = vec![
+        buyer_item("Taza azul", &["cocina", "regalo"], "Hogar", "Tazas", 450_000),
+        buyer_item("Remera blanca", &["verano"], "Ropa", "", 1_999_950),
+        buyer_item("Café molido", &["cocina"], "Almacén", "", 80_000),
+        buyer_item("Lámpara de pie", &["regalo"], "Hogar", "Luz", 2_500_000),
+        buyer_item("Pantalón", &[], "Ropa", "Largos", 3_000_000),
+    ];
+    // Un agotado: va al final.
+    all[0].in_stock = false;
+    // Un oculto, uno de ejemplo y uno de otra tienda no se ven.
+    let mut hidden = item("Oculta", &["cocina"], "Hogar");
+    hidden.visible = false;
+    all.push(hidden);
+    let mut example = item("De ejemplo", &["cocina"], "Hogar");
+    example.example = true;
+    all.push(example);
+    for p in &all {
+        products::create(&pool, t, p).await.unwrap();
+    }
+    sqlx::query("UPDATE products SET example = true WHERE name = 'De ejemplo'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let other = tenant(&pool, "beto").await;
+    products::create(&pool, other, &item("Taza ajena", &["cocina"], "Hogar"))
+        .await
+        .unwrap();
+
+    let mut mem = products::list_for_buyers(&pool, t).await.unwrap();
+    assert_eq!(mem.len(), 5);
+    mem.sort_by_key(|p| !p.in_stock);
+
+    let ask = |query: &str, tags: &[&str], category: &str, sub: &str| domain::BuyerQuery {
+        query: query.into(),
+        tags: tags.iter().map(|t| t.to_string()).collect(),
+        category: category.into(),
+        sub: sub.into(),
+        page: 0,
+        per_page: 60,
+    };
+    let cases = [
+        ask("", &[], "", ""),
+        ask("tazas", &[], "", ""),
+        ask("CAFE", &[], "", ""),
+        ask("hecho mano", &[], "", ""),
+        ask("", &["cocina"], "", ""),
+        ask("", &["cocina", "verano"], "", ""),
+        ask("", &[], "Ropa", ""),
+        ask("", &[], "Hogar", "Luz"),
+        ask("lampara", &["regalo"], "Hogar", ""),
+        ask("nada de nada", &[], "", ""),
+    ];
+    for q in cases {
+        let page = products::buyer_page(&pool, t, &q).await.unwrap();
+        let want: Vec<&str> = mem
+            .iter()
+            .filter(|p| domain::passes_filter(p, &q.tags, &q.query))
+            .filter(|p| domain::passes_category(p, &q.category, &q.sub))
+            .map(|p| p.name.as_str())
+            .collect();
+        let got: Vec<&str> = page.products.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(got, want, "{q:?}");
+        assert_eq!(page.total, want.len(), "{q:?}");
+    }
+
+    // Páginas: de a 2, la última acomodada.
+    let q = |page| domain::BuyerQuery {
+        page,
+        per_page: 2,
+        ..Default::default()
+    };
+    let p1 = products::buyer_page(&pool, t, &q(1)).await.unwrap();
+    assert_eq!((p1.total, p1.page, p1.products.len()), (5, 1, 2));
+    let last = products::buyer_page(&pool, t, &q(99)).await.unwrap();
+    assert_eq!((last.page, last.products.len()), (2, 1));
+    // El agotado va al final de todo.
+    assert_eq!(last.products[0].name, "Taza azul");
+
+    // Los números de la tienda son los de la tienda entera.
+    let mut info = products::buyer_catalog(&pool, t).await.unwrap();
+    let mut want = domain::StoreCatalog::from_products(&products::list_for_buyers(&pool, t).await.unwrap());
+    // Las fotos no tienen un orden: cada una se busca por categoría.
+    for c in [&mut info, &mut want] {
+        c.photos.sort_by(|a, b| (&a.category, &a.sub).cmp(&(&b.category, &b.sub)));
+    }
+    assert_eq!(info, want);
+    assert_eq!(info.total, 5);
+    assert_eq!(info.max_price_cents, 3_000_000);
+    assert_eq!(info.max_price_with_cents, 1_999_950);
+
+    // Por id: solo lo que se ve en la tienda.
+    let ids: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM products WHERE tenant_id = $1")
+        .bind(t)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    let found = products::buyer_by_ids(&pool, t, &ids).await.unwrap();
+    assert_eq!(found.len(), 5);
+}
