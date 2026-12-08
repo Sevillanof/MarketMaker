@@ -19,7 +19,7 @@ jobs:
       matrix:
         include:
           - etiqueta: antes
-            ref: bc488bd
+            ref: bc488bd4b2f29cb79d4ecb280a5de39b8c4b79bd
           - etiqueta: despues
             ref: main
     services:
