@@ -1,0 +1,48 @@
+// Capturas reales de Productos y Pedidos con muchos datos (antes/después de paginar).
+// Crea cuenta y tienda «prueba», carga datos con paginacion.sql y saca las capturas en capturas-pag/.
+const { chromium } = require('playwright');
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const BASE = 'http://127.0.0.1:3000';
+const OUT = 'capturas-pag';
+fs.mkdirSync(OUT, { recursive: true });
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  const p = await ctx.newPage();
+  const shot = async (name) => { await p.waitForTimeout(1500); await p.screenshot({ path: `${OUT}/${name}.png` }); console.log('captura', name); };
+  await p.goto(BASE + '/entrar?crear', { waitUntil: 'networkidle' });
+  await p.getByLabel('Email').fill('prueba@example.com');
+  await p.getByRole('button', { name: 'Mandarme el enlace' }).click();
+  await p.waitForTimeout(2500);
+  const m = fs.readFileSync('server.log', 'utf8').match(/Enlace para elegir contraseña de \S+: (\S+)/);
+  await p.goto(m[1].replace(/^https?:\/\/[^/]+/, BASE), { waitUntil: 'networkidle' });
+  await p.getByLabel('Tu nombre').fill('Prueba');
+  await p.getByLabel('Contraseña nueva').fill('Clave-de-prueba-123');
+  await p.getByRole('button', { name: 'Crear cuenta y entrar' }).click();
+  await p.waitForTimeout(4000);
+  await p.getByLabel('Nombre de la tienda').fill('Tienda Prueba');
+  await p.getByLabel('Dirección web').fill('prueba');
+  await p.getByRole('button', { name: 'Crear mi tienda' }).click();
+  await p.waitForTimeout(7000);
+  await p.getByRole('button', { name: 'Saltar' }).click().catch(() => {});
+  execFileSync('psql', [process.env.DATABASE_URL, '-v', 'ON_ERROR_STOP=1', '-f', '.github/prueba-puente/paginacion.sql'], { stdio: 'inherit' });
+  await p.goto(BASE + '/tienda/prueba/productos', { waitUntil: 'networkidle' });
+  await shot('productos');
+  // Buscar «taza» (después: la resuelve el servidor).
+  await p.getByPlaceholder('Buscar producto').fill('taza');
+  await p.waitForTimeout(1200);
+  await shot('productos-buscar');
+  await p.goto(BASE + '/tienda/prueba/pedidos', { waitUntil: 'networkidle' });
+  await shot('pedidos');
+  // Cuántos datos llegaron al abrir cada pantalla (bytes de las respuestas del servidor).
+  for (const ruta of ['productos', 'pedidos']) {
+    let bytes = 0;
+    const q = await ctx.newPage();
+    q.on('response', async (r) => { if (/\/api\//.test(r.url())) bytes += (await r.body().catch(() => Buffer.alloc(0))).length; });
+    await q.goto(BASE + '/tienda/prueba/' + ruta, { waitUntil: 'networkidle' });
+    await q.close();
+    console.log('BYTES', ruta, bytes);
+  }
+  await b.close();
+})();
