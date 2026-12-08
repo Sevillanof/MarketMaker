@@ -175,18 +175,18 @@ pub fn App() -> impl IntoView {
                     // compra en una tienda no carga su código.
                     <Route path=path!("/editor") view={Smooth(leptos_router::Lazy::<EditorRoute>::new())} ssr=SsrMode::Async/>
                     <Route path=path!("/entrar") view={Smooth(leptos_router::Lazy::<SignInRoute>::new())} ssr=SsrMode::Async/>
-                    <Route path=path!("/cuenta") view={Smooth(leptos_router::Lazy::<AccountRoute>::new())} ssr=SsrMode::Async/>
-                    <Route path=path!("/mis-fotos") view={Smooth(leptos_router::Lazy::<PhotosRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/cuenta") view={Smooth(leptos_router::Lazy::<PanelPagesRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/mis-fotos") view={Smooth(leptos_router::Lazy::<PanelPagesRoute>::new())} ssr=SsrMode::Async/>
                     // El menú del panel es el marco de estas páginas: queda fijo y
                     // solo cambia el contenido.
                     <ParentRoute path=path!("/tienda/:slug") view={Smooth(leptos_router::Lazy::<PanelLayoutRoute>::new())} ssr=SsrMode::Async>
-                        <Route path=path!("") view={Smooth(leptos_router::Lazy::<HomeRoute>::new())} ssr=SsrMode::Async/>
-                        <Route path=path!("productos") view={Smooth(leptos_router::Lazy::<ProductsRoute>::new())} ssr=SsrMode::Async/>
-                        <Route path=path!("productos/:id") view={Smooth(leptos_router::Lazy::<ProductEditRoute>::new())} ssr=SsrMode::Async/>
-                        <Route path=path!("pedidos") view={Smooth(leptos_router::Lazy::<OrdersRoute>::new())} ssr=SsrMode::Async/>
-                        <Route path=path!("cobros") view={Smooth(leptos_router::Lazy::<PaymentsRoute>::new())} ssr=SsrMode::Async/>
-                        <Route path=path!("cupones") view={Smooth(leptos_router::Lazy::<CouponsRoute>::new())} ssr=SsrMode::Async/>
-                        <Route path=path!("ventas") view={Smooth(leptos_router::Lazy::<SalesRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("") view={Smooth(leptos_router::Lazy::<PanelPagesRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("productos") view={Smooth(leptos_router::Lazy::<PanelPagesRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("productos/:id") view={Smooth(leptos_router::Lazy::<PanelPagesRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("pedidos") view={Smooth(leptos_router::Lazy::<PanelPagesRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("cobros") view={Smooth(leptos_router::Lazy::<PanelPagesRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("cupones") view={Smooth(leptos_router::Lazy::<PanelPagesRoute>::new())} ssr=SsrMode::Async/>
+                        <Route path=path!("ventas") view={Smooth(leptos_router::Lazy::<PanelPagesRoute>::new())} ssr=SsrMode::Async/>
                         <Route path=path!("datos") view={Smooth(leptos_router::Lazy::<StoreInfoRoute>::new())} ssr=SsrMode::Async/>
                     </ParentRoute>
                     <Route path=path!("/admin/uso") view={Smooth(leptos_router::Lazy::<UsageRoute>::new())} ssr=SsrMode::Async/>
@@ -672,34 +672,6 @@ impl leptos_router::LazyRoute for SignInRoute {
 }
 
 #[derive(Debug)]
-struct AccountRoute;
-
-#[leptos_router::lazy_route]
-impl leptos_router::LazyRoute for AccountRoute {
-    fn data() -> Self {
-        AccountRoute
-    }
-
-    fn view(_this: Self) -> AnyView {
-        view! { <account::AccountPage/> }.into_any()
-    }
-}
-
-#[derive(Debug)]
-struct PhotosRoute;
-
-#[leptos_router::lazy_route]
-impl leptos_router::LazyRoute for PhotosRoute {
-    fn data() -> Self {
-        PhotosRoute
-    }
-
-    fn view(_this: Self) -> AnyView {
-        view! { <photos::MyPhotosPage/> }.into_any()
-    }
-}
-
-#[derive(Debug)]
 struct PanelLayoutRoute;
 
 #[leptos_router::lazy_route]
@@ -713,101 +685,58 @@ impl leptos_router::LazyRoute for PanelLayoutRoute {
     }
 }
 
+/// Las páginas del panel de una tienda (Inicio, Productos, Pedidos, Cobros,
+/// Cupones, Ventas) y las del panel que no cuelgan de una tienda (Mi cuenta,
+/// Mis fotos): un solo trozo aparte, que elige la página por la dirección.
+/// Con un trozo por página, cada una compartía código con las demás y el
+/// programa se partía en cientos de archivitos (Entrar y Comprar bajaban más
+/// de cien). `Datos` y `Uso` pesan mucho más y siguen aparte.
 #[derive(Debug)]
-struct HomeRoute;
+struct PanelPagesRoute;
 
-#[leptos_router::lazy_route]
-impl leptos_router::LazyRoute for HomeRoute {
-    fn data() -> Self {
-        HomeRoute
-    }
-
-    fn view(_this: Self) -> AnyView {
-        view! { <panel::StoreHomePage/> }.into_any()
+/// Qué página del panel es esta dirección (para no rearmarla si no cambió).
+fn panel_page_key(path: &str) -> &'static str {
+    let path = path.trim_end_matches('/');
+    match path {
+        "/cuenta" => "cuenta",
+        "/mis-fotos" => "fotos",
+        p => {
+            let mut parts = p.trim_start_matches("/tienda/").split('/').skip(1);
+            match (parts.next(), parts.next()) {
+                (None, _) => "inicio",
+                (Some("productos"), None) => "productos",
+                (Some("productos"), Some(_)) => "producto",
+                (Some("pedidos"), _) => "pedidos",
+                (Some("cobros"), _) => "cobros",
+                (Some("cupones"), _) => "cupones",
+                (Some("ventas"), _) => "ventas",
+                _ => "",
+            }
+        }
     }
 }
 
-#[derive(Debug)]
-struct ProductsRoute;
-
 #[leptos_router::lazy_route]
-impl leptos_router::LazyRoute for ProductsRoute {
+impl leptos_router::LazyRoute for PanelPagesRoute {
     fn data() -> Self {
-        ProductsRoute
+        PanelPagesRoute
     }
 
     fn view(_this: Self) -> AnyView {
-        view! { <products::ProductsPage/> }.into_any()
-    }
-}
-
-#[derive(Debug)]
-struct ProductEditRoute;
-
-#[leptos_router::lazy_route]
-impl leptos_router::LazyRoute for ProductEditRoute {
-    fn data() -> Self {
-        ProductEditRoute
-    }
-
-    fn view(_this: Self) -> AnyView {
-        view! { <products::ProductsPage/> }.into_any()
-    }
-}
-
-#[derive(Debug)]
-struct OrdersRoute;
-
-#[leptos_router::lazy_route]
-impl leptos_router::LazyRoute for OrdersRoute {
-    fn data() -> Self {
-        OrdersRoute
-    }
-
-    fn view(_this: Self) -> AnyView {
-        view! { <orders::OrdersPage/> }.into_any()
-    }
-}
-
-#[derive(Debug)]
-struct PaymentsRoute;
-
-#[leptos_router::lazy_route]
-impl leptos_router::LazyRoute for PaymentsRoute {
-    fn data() -> Self {
-        PaymentsRoute
-    }
-
-    fn view(_this: Self) -> AnyView {
-        view! { <payments::PaymentsPage/> }.into_any()
-    }
-}
-
-#[derive(Debug)]
-struct CouponsRoute;
-
-#[leptos_router::lazy_route]
-impl leptos_router::LazyRoute for CouponsRoute {
-    fn data() -> Self {
-        CouponsRoute
-    }
-
-    fn view(_this: Self) -> AnyView {
-        view! { <coupons::CouponsPage/> }.into_any()
-    }
-}
-
-#[derive(Debug)]
-struct SalesRoute;
-
-#[leptos_router::lazy_route]
-impl leptos_router::LazyRoute for SalesRoute {
-    fn data() -> Self {
-        SalesRoute
-    }
-
-    fn view(_this: Self) -> AnyView {
-        view! { <sales::SalesPage/> }.into_any()
+        let path = use_location().pathname;
+        let key = Memo::new(move |_| panel_page_key(&path.get()));
+        (move || match key.get() {
+            "cuenta" => view! { <account::AccountPage/> }.into_any(),
+            "fotos" => view! { <photos::MyPhotosPage/> }.into_any(),
+            "inicio" => view! { <panel::StoreHomePage/> }.into_any(),
+            "productos" | "producto" => view! { <products::ProductsPage/> }.into_any(),
+            "pedidos" => view! { <orders::OrdersPage/> }.into_any(),
+            "cobros" => view! { <payments::PaymentsPage/> }.into_any(),
+            "cupones" => view! { <coupons::CouponsPage/> }.into_any(),
+            "ventas" => view! { <sales::SalesPage/> }.into_any(),
+            _ => view! { <platform::NotAStore/> }.into_any(),
+        })
+        .into_any()
     }
 }
 

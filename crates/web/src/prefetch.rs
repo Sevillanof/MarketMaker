@@ -128,8 +128,7 @@ fn screens_of(path: &str) -> Vec<&'static str> {
     match path {
         "/editor" => vec!["editor_route_view"],
         "/entrar" => vec!["sign_in_route_view"],
-        "/cuenta" => vec!["account_route_view"],
-        "/mis-fotos" => vec!["photos_route_view"],
+        "/cuenta" | "/mis-fotos" => vec!["panel_pages_route_view"],
         "/comprar" | "/terminos" | "/privacidad" | "/arrepentimiento" | "/entrar/pase" => {
             vec!["shop_route_view"]
         }
@@ -140,16 +139,9 @@ fn screens_of(path: &str) -> Vec<&'static str> {
             };
             let mut parts = rest.split('/');
             let _slug = parts.next();
-            let page = match (parts.next(), parts.next()) {
-                (None, _) => "home_route_view",
-                (Some("productos"), None) => "products_route_view",
-                (Some("productos"), Some(_)) => "product_edit_route_view",
-                (Some("pedidos"), _) => "orders_route_view",
-                (Some("cobros"), _) => "payments_route_view",
-                (Some("cupones"), _) => "coupons_route_view",
-                (Some("ventas"), _) => "sales_route_view",
-                (Some("datos"), _) => "store_info_route_view",
-                _ => return vec!["panel_layout_route_view"],
+            let page = match parts.next() {
+                Some("datos") => "store_info_route_view",
+                _ => "panel_pages_route_view",
             };
             vec!["panel_layout_route_view", page]
         }
