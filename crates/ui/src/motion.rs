@@ -52,6 +52,18 @@ pub fn Bump(#[prop(into)] value: Signal<String>) -> impl IntoView {
     }
 }
 
+/// Cambia un ícono (o un símbolo) por otro girando y fundiendo, en la misma
+/// caja: `key` decide cuál se ve y cada cambio de `key` vuelve a armar el
+/// contenido, que entra con `.mk-morph`. Ver `children` como lo que se pinta.
+#[component]
+pub fn Morph(#[prop(into)] key: Signal<bool>, children: ChildrenFn) -> impl IntoView {
+    view! {
+        <For each=move || [key.get()] key=|k| *k let:_k>
+            <span class="mk-morph">{children()}</span>
+        </For>
+    }
+}
+
 /// `true` recién cuando `source` lleva `after` seguido en `true`.
 pub fn delayed(source: impl Into<Signal<bool>>, after: Duration) -> Signal<bool> {
     let source = source.into();

@@ -4285,6 +4285,62 @@ body:has(dialog[open]) .mk-cart-bar { display: none; }
       translate: 0 0.5rem;
     }
   }
+
+  /* Microinteracciones. Solo opacidad, giro y escala; nada cambia de tamaño. */
+  /* Apretar «Agregar al carrito». */
+  .nw-buy:not(:disabled):active {
+    scale: 0.95;
+  }
+  /* El botón se abre: el selector de cantidad nace desde el borde derecho. */
+  .mk-cart-add {
+    transform-origin: right center;
+    animation: mk-open var(--mk-base) var(--mk-ease);
+  }
+  /* Íconos que cambian (papelera ↔ menos, luna ↔ sol): giran y se funden. */
+  .mk-morph,
+  .mk-spin {
+    animation: mk-morph var(--mk-base) var(--mk-ease);
+  }
+  .mk-spin {
+    animation-duration: 0.36s;
+  }
+  /* Categorías: la foto se agranda apenas dentro de su marco (el marco no se mueve). */
+  .nw-category .nw-img img {
+    transition: scale 0.5s var(--mk-ease);
+  }
+  .nw-category:hover .nw-img img {
+    scale: 1.05;
+  }
+  /* Quitar del carrito: la fila se va deslizando y fundiéndose; «Deshacer» la trae de vuelta. */
+  .mk-cd-row[data-leaving] {
+    opacity: 0;
+    translate: 1.25rem 0;
+    transition-property: opacity, translate;
+    transition-duration: 0.18s;
+    transition-timing-function: ease-in;
+  }
+}
+@keyframes mk-open {
+  from {
+    opacity: 0.3;
+    scale: 0.6 1;
+  }
+}
+@keyframes mk-morph {
+  from {
+    opacity: 0;
+    rotate: -80deg;
+    scale: 0.5;
+  }
+}
+.mk-morph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+/* Número que rueda (ver public/js/micro.js): la capa se apoya en su caja. */
+[data-mk-roll] {
+  position: relative;
 }
 @keyframes mk-bump {
   from {
