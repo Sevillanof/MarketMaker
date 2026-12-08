@@ -1,7 +1,7 @@
 //! Compras: los ajustes de entrega de cada tienda y sus pedidos.
 
-use domain::{Delivery, DeliverySettings, Order, OrderItem, OrderStatus};
 use crate::stock;
+use domain::{Delivery, DeliverySettings, Order, OrderItem, OrderStatus};
 use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
 
@@ -169,7 +169,9 @@ pub async fn create(pool: &PgPool, tenant: Uuid, o: &NewOrder<'_>) -> sqlx::Resu
     let attempt = o.status == OrderStatus::PendingPayment;
     // El cupón cuenta un uso al guardar el pedido; un intento de pago online
     // solo revisa que siga sirviendo (cuenta cuando se paga).
-    if !coupon_code.is_empty() && !stock::coupon_reserve(&mut tx, tenant, coupon_code, attempt).await? {
+    if !coupon_code.is_empty()
+        && !stock::coupon_reserve(&mut tx, tenant, coupon_code, attempt).await?
+    {
         tx.rollback().await?;
         return Ok(Created::CouponGone);
     }
@@ -377,13 +379,13 @@ impl From<OrderRow> for Order {
 
 /// `SELECT … FROM orders` con todas las columnas de un pedido, seguido de `rest`.
 macro_rules! select {
-    ($rest:literal) => {
+    ($($rest:tt)*) => {
         concat!(
             "SELECT id, COALESCE(number, 0) AS number, status, customer_name, email, phone, delivery, address, ",
             "postal_code, city, notes, items, subtotal_cents, shipping_cents, discount_cents, coupon_code, coupon_cents, total_cents, ",
             "to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at, payment, regret_code, shipment ",
             "FROM orders ",
-            $rest
+            $($rest)*
         )
     };
 }
@@ -417,6 +419,148 @@ pub async fn list(pool: &PgPool, tenant: Uuid) -> sqlx::Result<Vec<Order>> {
     .fetch_all(pool)
     .await?;
     Ok(rows.into_iter().map(Into::into).collect())
+}
+
+/// El `WHERE` del tablero: la tienda `$1`, los estados de la columna `$2`,
+/// el texto del buscador `$3` (en minúsculas y sin `#`, con `%` y `_`
+/// escapados), sus dígitos `$4` (para el teléfono) y los últimos días `$5`.
+/// Solo pedidos reales, con número.
+macro_rules! board_where {
+    () => {
+        "WHERE tenant_id = $1 AND number IS NOT NULL AND status = ANY($2::text[])
+           AND ($3 = '' OR number::text LIKE $3 || '%'
+                OR lower(customer_name) LIKE '%' || $3 || '%'
+                OR lower(email) LIKE '%' || $3 || '%'
+                OR ($4 <> '' AND regexp_replace(phone, '\\D', '', 'g') LIKE '%' || $4 || '%'))
+           AND ($5::int IS NULL
+                OR (created_at AT TIME ZONE 'UTC')::date >= (now() AT TIME ZONE 'UTC')::date - $5::int) "
+    };
+}
+
+/// Los estados de cada columna del tablero (`None`: cancelados).
+fn column_statuses(column: Option<domain::OrderColumn>) -> Vec<String> {
+    match column {
+        None => vec!["cancelled".into()],
+        Some(domain::OrderColumn::AwaitingPayment) => {
+            vec!["new".into(), "pending_payment".into()]
+        }
+        Some(c) => vec![c.status().as_str().into()],
+    }
+}
+
+fn like_escape(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
+/// Texto y dígitos del buscador, listos para `board_where!`.
+fn search_terms(f: &domain::OrderFilter) -> (String, String) {
+    let q = f.query.trim().to_lowercase();
+    let q = q.trim_start_matches('#');
+    (like_escape(q), domain::phone_digits(q))
+}
+
+/// Una página de una columna del tablero (los más nuevos primero) con cuántos
+/// hay en total. `after` pide los anteriores a ese pedido (el «Ver más»). La
+/// fecha del pedido llega al navegador en segundos, por eso se ordena y se
+/// continúa también por segundos (el número desempata).
+pub async fn column_page(
+    pool: &PgPool,
+    tenant: Uuid,
+    column: Option<domain::OrderColumn>,
+    f: &domain::OrderFilter,
+    after: Option<&domain::OrderCursor>,
+    limit: usize,
+) -> sqlx::Result<domain::ColumnPage> {
+    let statuses = column_statuses(column);
+    let (text, digits) = search_terms(f);
+    let days = f.days.and_then(|d| i32::try_from(d).ok());
+    let total: i64 = sqlx::query_scalar(concat!("SELECT count(*) FROM orders ", board_where!()))
+        .bind(tenant)
+        .bind(&statuses)
+        .bind(&text)
+        .bind(&digits)
+        .bind(days)
+        .fetch_one(pool)
+        .await?;
+    let rows = sqlx::query_as::<_, OrderRow>(select!(
+        board_where!(),
+        "AND ($6::timestamptz IS NULL
+                OR (date_trunc('second', created_at), number) < ($6::timestamptz, $7::int))
+         ORDER BY date_trunc('second', created_at) DESC, number DESC LIMIT $8"
+    ))
+    .bind(tenant)
+    .bind(&statuses)
+    .bind(&text)
+    .bind(&digits)
+    .bind(days)
+    .bind(after.map(|c| c.0.clone()))
+    .bind(after.map_or(0, |c| c.1))
+    .bind(limit as i64)
+    .fetch_all(pool)
+    .await?;
+    Ok(domain::ColumnPage {
+        column,
+        orders: rows.into_iter().map(Into::into).collect(),
+        total: usize::try_from(total).unwrap_or(0),
+    })
+}
+
+/// El tablero entero: la primera página de cada columna y la de cancelados.
+pub async fn board(
+    pool: &PgPool,
+    tenant: Uuid,
+    f: &domain::OrderFilter,
+) -> sqlx::Result<domain::OrdersBoard> {
+    let mut columns = Vec::new();
+    for c in domain::OrderColumn::ALL.map(Some).into_iter().chain([None]) {
+        columns.push(column_page(pool, tenant, c, f, None, domain::ORDERS_PER_COLUMN).await?);
+    }
+    Ok(domain::OrdersBoard { columns })
+}
+
+/// Todos los pedidos que cumplen el filtro (para «Exportar planilla»), hasta
+/// 5.000, el más nuevo primero.
+pub async fn export(
+    pool: &PgPool,
+    tenant: Uuid,
+    f: &domain::OrderFilter,
+) -> sqlx::Result<Vec<Order>> {
+    let statuses: Vec<String> = [
+        "new",
+        "pending_payment",
+        "paid",
+        "shipped",
+        "delivered",
+        "cancelled",
+    ]
+    .map(String::from)
+    .into();
+    let (text, digits) = search_terms(f);
+    let days = f.days.and_then(|d| i32::try_from(d).ok());
+    let rows = sqlx::query_as::<_, OrderRow>(select!(
+        board_where!(),
+        "ORDER BY created_at DESC, number DESC LIMIT 5000"
+    ))
+    .bind(tenant)
+    .bind(&statuses)
+    .bind(&text)
+    .bind(&digits)
+    .bind(days)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(Into::into).collect())
+}
+
+/// El pedido con ese número (para abrirlo desde la campana).
+pub async fn by_number(pool: &PgPool, tenant: Uuid, number: i32) -> sqlx::Result<Option<Order>> {
+    let row = sqlx::query_as::<_, OrderRow>(select!("WHERE tenant_id = $1 AND number = $2"))
+        .bind(tenant)
+        .bind(number)
+        .fetch_optional(pool)
+        .await?;
+    Ok(row.map(Into::into))
 }
 
 /// Los pedidos de un comprador (los que hizo con `email`, ya en minúsculas),

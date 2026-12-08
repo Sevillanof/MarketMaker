@@ -893,6 +893,44 @@ pub struct MpLink {
     pub live: bool,
 }
 
+/// Cuántos pedidos muestra cada columna del tablero antes de «Ver más».
+pub const ORDERS_PER_COLUMN: usize = 20;
+
+/// Lo que filtra el buscador y las fechas del tablero. Lo resuelve el servidor.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+pub struct OrderFilter {
+    /// Número, nombre, email o teléfono.
+    pub query: String,
+    /// Solo los de los últimos N días.
+    pub days: Option<u32>,
+}
+
+/// Dónde seguir al pedir más pedidos de una columna: fecha y número del
+/// último que ya se ve (se piden los anteriores a ese).
+pub type OrderCursor = (String, i32);
+
+/// Los pedidos que se ven de una columna y cuántos hay en total en ella
+/// (`column` es `None` para los cancelados).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct ColumnPage {
+    pub column: Option<OrderColumn>,
+    pub orders: Vec<Order>,
+    pub total: usize,
+}
+
+/// El tablero: la primera página de cada columna, con los cancelados al final.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct OrdersBoard {
+    pub columns: Vec<ColumnPage>,
+}
+
+impl OrdersBoard {
+    /// Cuántos pedidos hay en total (con ese filtro).
+    pub fn total(&self) -> usize {
+        self.columns.iter().map(|c| c.total).sum()
+    }
+}
+
 /// Las columnas del tablero de Pedidos. Los cancelados van aparte.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OrderColumn {

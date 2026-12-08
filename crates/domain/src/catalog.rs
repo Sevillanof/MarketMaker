@@ -68,19 +68,119 @@ impl PhotoFit {
     }
 }
 
-/// Lo que ve el dueño en la pantalla Productos de una tienda.
+/// Cuántos productos muestra cada página de la lista del panel.
+pub const PRODUCTS_PER_PAGE: usize = 24;
+
+/// Los filtros de la lista de Productos del panel.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum ProductFilter {
+    #[default]
+    All,
+    Out,
+    Few,
+    Hidden,
+}
+
+/// Qué página de la lista pide el panel: búsqueda, filtro y número de página
+/// (desde 0). La busca y la recorta el servidor.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+pub struct ProductQuery {
+    pub query: String,
+    pub filter: ProductFilter,
+    pub page: u32,
+}
+
+/// Una página de la lista: solo los productos que se ven y cuántos hay en total
+/// con esa búsqueda y ese filtro.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct ProductPage {
+    pub products: Vec<Product>,
+    pub total: usize,
+    /// La página que devolvió el servidor (la pedida, acomodada al total).
+    pub page: u32,
+}
+
+/// Lo mínimo de cada producto para las ventanas de Etiquetas y Categorías:
+/// se baja recién al abrirlas.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct ProductPick {
+    pub id: String,
+    pub name: String,
+    pub image_url: String,
+    pub tags: Vec<String>,
+    pub category: String,
+    pub subcategory: String,
+    pub example: bool,
+    pub visible: bool,
+}
+
+/// Los números de la tienda que la lista necesita sin bajar todos los
+/// productos: cuántos hay, cuántos de ejemplo u ocultos, y las etiquetas y
+/// categorías con su cantidad.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct ProductStats {
+    pub total: usize,
+    pub examples: usize,
+    /// Ocultos que no son de ejemplo.
+    pub hidden: usize,
+    pub visible: usize,
+    /// Etiquetas con en cuántos productos están (con los de ejemplo).
+    pub tags: Vec<TagCount>,
+    /// Lo mismo, sin contar los de ejemplo (para sugerir al cargar).
+    pub own_tags: Vec<TagCount>,
+    pub categories: Vec<CategoryCount>,
+}
+
+impl ProductStats {
+    pub fn from_picks(picks: &[ProductPick]) -> Self {
+        let as_products = |own_only: bool| -> Vec<Product> {
+            picks
+                .iter()
+                .filter(|p| !own_only || !p.example)
+                .map(|p| Product {
+                    tags: p.tags.clone(),
+                    category: p.category.clone(),
+                    subcategory: p.subcategory.clone(),
+                    ..Product::default()
+                })
+                .collect()
+        };
+        let all = as_products(false);
+        Self {
+            total: picks.len(),
+            examples: picks.iter().filter(|p| p.example).count(),
+            hidden: picks.iter().filter(|p| !p.example && !p.visible).count(),
+            visible: picks.iter().filter(|p| p.visible).count(),
+            tags: count_tags(&all),
+            own_tags: count_tags(&as_products(true)),
+            categories: count_categories(&all),
+        }
+    }
+}
+
+/// Lo que ve el dueño en la pantalla Productos de una tienda: la primera
+/// página de la lista y los números de la tienda.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct StoreProducts {
     pub store_name: String,
-    pub products: Vec<Product>,
-    /// Todas las etiquetas que usa la tienda, para sugerir y filtrar.
-    pub tags: Vec<String>,
+    pub page: ProductPage,
+    pub stats: ProductStats,
     /// El orden de las categorías (ver [`order_categories`]).
     #[serde(default)]
     pub category_order: Vec<String>,
     /// La dirección de la tienda, para «Ver en la tienda».
     #[serde(default)]
     pub store_url: String,
+}
+
+/// Las palabras que hay que encontrar en un producto para una búsqueda,
+/// sin mayúsculas ni tildes y en singular («tazas» busca «taza»): el
+/// producto tiene que contener todas. Es lo que usa [`product_matches`].
+pub fn search_patterns(query: &str) -> Vec<String> {
+    fold(query.trim())
+        .split_whitespace()
+        .map(|w| singular(w).unwrap_or(w).to_string())
+        .collect()
 }
 
 /// Resultado de guardar un producto.
@@ -458,9 +558,10 @@ pub fn filter_summary(n: usize, tags: &[String], query: &str) -> Option<String> 
 /// Resultado de guardar o borrar una etiqueta desde "Etiquetas".
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum TagSave {
-    /// Todos los productos de la tienda, ya con el cambio.
+    /// Los números de la tienda y los productos (lo mínimo), ya con el cambio.
     Saved {
-        products: Vec<Product>,
+        stats: ProductStats,
+        picks: Vec<ProductPick>,
     },
     Invalid {
         error: String,

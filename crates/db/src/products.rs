@@ -58,13 +58,16 @@ impl From<Row> for Product {
 }
 
 /// `SELECT … ` con todas las columnas de un producto, seguido de `rest`.
+macro_rules! cols {
+    () => {
+        "id, name, price_cents, image_url, description, compare_at_cents, in_stock, stock, \
+         visible, photos, tags, category, subcategory, photo_fits, example, parcel, variants, free "
+    };
+}
+
 macro_rules! select {
     ($rest:literal) => {
-        concat!(
-            "SELECT id, name, price_cents, image_url, description, compare_at_cents, ",
-            "in_stock, stock, visible, photos, tags, category, subcategory, photo_fits, example, parcel, variants, free ",
-            $rest
-        )
+        concat!("SELECT ", cols!(), $rest)
     };
 }
 
@@ -122,6 +125,119 @@ pub async fn list_all(pool: &PgPool, tenant: Uuid) -> sqlx::Result<Vec<Product>>
     .fetch_all(pool)
     .await?;
     Ok(rows.into_iter().map(Into::into).collect())
+}
+
+/// El `WHERE` de la lista del panel: la tienda `$1`, las palabras de la
+/// búsqueda `$2` (ya sin tildes, ver `domain::search_patterns`) y el filtro
+/// `$3` (0 todos, 1 agotados, 2 pocas unidades, 3 ocultos). Busca igual que
+/// `domain::product_matches`: sin mayúsculas ni tildes, todas las palabras.
+macro_rules! panel_where {
+    () => {
+        "WHERE tenant_id = $1
+           AND (cardinality($2::text[]) = 0 OR translate(lower(
+                 name || ' ' || description || ' ' || array_to_string(tags, ' ')
+                 || ' ' || category || ' ' || subcategory),
+                 'áàäâéèëêíìïîóòöôúùüû', 'aaaaeeeeiiiioooouuuu') LIKE ALL($2::text[]))
+           AND CASE $3
+                 WHEN 1 THEN NOT (in_stock AND COALESCE(stock, 1) <> 0)
+                 WHEN 2 THEN in_stock AND stock BETWEEN 1 AND 3
+                 WHEN 3 THEN NOT visible
+                 ELSE true
+               END "
+    };
+}
+
+/// Una página de la lista del panel (la más recién tocada primero) con
+/// cuántos productos hay en total para esa búsqueda y ese filtro. Si la
+/// página pedida queda más allá del final, devuelve la última.
+pub async fn page(
+    pool: &PgPool,
+    tenant: Uuid,
+    q: &domain::ProductQuery,
+    per_page: usize,
+) -> sqlx::Result<domain::ProductPage> {
+    let patterns: Vec<String> = domain::search_patterns(&q.query)
+        .into_iter()
+        .map(|w| {
+            let esc = w
+                .replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_");
+            format!("%{esc}%")
+        })
+        .collect();
+    let filter = match q.filter {
+        domain::ProductFilter::All => 0i32,
+        domain::ProductFilter::Out => 1,
+        domain::ProductFilter::Few => 2,
+        domain::ProductFilter::Hidden => 3,
+    };
+    let total: i64 = sqlx::query_scalar(concat!("SELECT count(*) FROM products ", panel_where!()))
+        .bind(tenant)
+        .bind(&patterns)
+        .bind(filter)
+        .fetch_one(pool)
+        .await?;
+    let total = usize::try_from(total).unwrap_or(0);
+    let last = domain::page_count(total, per_page).saturating_sub(1);
+    let page = usize::try_from(q.page).unwrap_or(0).min(last);
+    let rows = sqlx::query_as::<_, Row>(concat!(
+        "SELECT ",
+        cols!(),
+        "FROM products ",
+        panel_where!(),
+        "ORDER BY updated_at DESC, id LIMIT $4 OFFSET $5"
+    ))
+    .bind(tenant)
+    .bind(&patterns)
+    .bind(filter)
+    .bind(per_page as i64)
+    .bind((page * per_page) as i64)
+    .fetch_all(pool)
+    .await?;
+    Ok(domain::ProductPage {
+        products: rows.into_iter().map(Into::into).collect(),
+        total,
+        page: page as u32,
+    })
+}
+
+#[derive(FromRow)]
+struct PickRow {
+    id: Uuid,
+    name: String,
+    image_url: String,
+    tags: Vec<String>,
+    category: String,
+    subcategory: String,
+    example: bool,
+    visible: bool,
+}
+
+/// Lo mínimo de todos los productos (nombre, foto, etiquetas, categoría)
+/// para las ventanas de Etiquetas y Categorías y para los números de la
+/// lista. Mucho más liviano que `list_all`.
+pub async fn picks(pool: &PgPool, tenant: Uuid) -> sqlx::Result<Vec<domain::ProductPick>> {
+    let rows = sqlx::query_as::<_, PickRow>(
+        "SELECT id, name, image_url, tags, category, subcategory, example, visible
+         FROM products WHERE tenant_id = $1 ORDER BY updated_at DESC, id",
+    )
+    .bind(tenant)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| domain::ProductPick {
+            id: r.id.to_string(),
+            name: r.name,
+            image_url: r.image_url,
+            tags: r.tags,
+            category: r.category,
+            subcategory: r.subcategory,
+            example: r.example,
+            visible: r.visible,
+        })
+        .collect())
 }
 
 /// Los productos que llevan la etiqueta `tag` (visibles o no).

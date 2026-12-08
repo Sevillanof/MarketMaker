@@ -7,13 +7,17 @@ use super::*;
 #[component]
 pub(super) fn TagManager(
     slug: String,
-    products: RwSignal<Vec<Product>>,
+    /// Lo mínimo de todos los productos (se pide al abrir la ventana).
+    picks: RwSignal<Vec<domain::ProductPick>>,
+    stats: RwSignal<domain::ProductStats>,
+    /// Vuelve a pedir la lista de afuera (cambiaron las etiquetas).
+    reload: Callback<()>,
     /// El filtro de la lista: se limpia si se borra o renombra su etiqueta.
     tag: RwSignal<Option<String>>,
     dialog: NodeRef<leptos::html::Dialog>,
 ) -> impl IntoView {
     let slug = StoredValue::new(slug);
-    let counts = Memo::new(move |_| products.with(|ps| domain::count_tags(ps)));
+    let counts = Memo::new(move |_| stats.with(|s| s.tags.clone()));
     // La etiqueta que se está editando: `Some("")` es una nueva.
     let editing = RwSignal::new(None::<String>);
     let name = RwSignal::new(String::new());
@@ -27,7 +31,7 @@ pub(super) fn TagManager(
     let name_ref = NodeRef::<leptos::html::Input>::new();
 
     let open = move |t: String| {
-        picked.set(products.with_untracked(|ps| {
+        picked.set(picks.with_untracked(|ps| {
             ps.iter()
                 .filter(|p| !t.is_empty() && p.tags.contains(&t))
                 .map(|p| p.id.clone())
@@ -45,12 +49,17 @@ pub(super) fn TagManager(
         }
     };
     let done = move |r: Result<domain::TagSave, ServerFnError>, now: Option<String>| match r {
-        Ok(domain::TagSave::Saved { products: ps }) => {
+        Ok(domain::TagSave::Saved {
+            stats: st,
+            picks: ps,
+        }) => {
             let old = editing.get_untracked().unwrap_or_default();
             if !old.is_empty() && tag.get_untracked().as_deref() == Some(old.as_str()) {
                 tag.set(None);
             }
-            products.set(ps);
+            stats.set(st);
+            picks.set(ps);
+            reload.run(());
             problem.set(None);
             confirm.set(false);
             saved.set(now.is_some());
@@ -89,10 +98,20 @@ pub(super) fn TagManager(
     let shown = Memo::new(move |_| {
         let q = search.get();
         let first = first.get();
-        products.with(|ps| {
+        let words = domain::search_patterns(&q);
+        picks.with(|ps| {
             let mut list = ps
                 .iter()
-                .filter(|p| domain::product_matches(p, &q))
+                .filter(|p| {
+                    let hay = domain::fold(&format!(
+                        "{} {} {} {}",
+                        p.name,
+                        p.tags.join(" "),
+                        p.category,
+                        p.subcategory
+                    ));
+                    words.iter().all(|w| hay.contains(w.as_str()))
+                })
                 .map(|p| (p.id.clone(), p.name.clone(), p.image_url.clone()))
                 .collect::<Vec<_>>();
             list.sort_by_key(|(id, _, _)| !first.contains(id));
@@ -231,14 +250,17 @@ pub(super) fn TagManager(
 #[component]
 pub(super) fn CategoryManager(
     slug: String,
-    products: RwSignal<Vec<Product>>,
+    picks: RwSignal<Vec<domain::ProductPick>>,
+    stats: RwSignal<domain::ProductStats>,
+    /// Vuelve a pedir la lista de afuera (cambiaron las categorías).
+    reload: Callback<()>,
     /// Orden elegido por el dueño (y las categorías nuevas aún sin productos).
     order: RwSignal<Vec<String>>,
     dialog: NodeRef<leptos::html::Dialog>,
 ) -> impl IntoView {
     let slug = StoredValue::new(slug);
     let cats = Memo::new(move |_| {
-        let counted = products.with(|ps| domain::count_categories(ps));
+        let counted = stats.with(|s| s.categories.clone());
         order.with(|o| domain::order_categories(counted, o, true))
     });
     // La que se está renombrando o por borrar: (categoría, subcategoría).
@@ -251,7 +273,10 @@ pub(super) fn CategoryManager(
     // Índice de la categoría que se está arrastrando.
     let dragging = RwSignal::new(None::<usize>);
     let done = move |r: Result<domain::TagSave, ServerFnError>| match r {
-        Ok(domain::TagSave::Saved { products: ps }) => {
+        Ok(domain::TagSave::Saved {
+            stats: st,
+            picks: ps,
+        }) => {
             // El servidor ya cambió el orden guardado; acá se hace lo mismo.
             if let Some((c, _)) = editing.get_untracked().filter(|(_, s)| s.is_empty()) {
                 let n = domain::clean_category(&name.get_untracked());
@@ -264,7 +289,9 @@ pub(super) fn CategoryManager(
             if let Some((c, _)) = doomed.get_untracked().filter(|(_, s)| s.is_empty()) {
                 order.update(|o| o.retain(|x| *x != c));
             }
-            products.set(ps);
+            stats.set(st);
+            picks.set(ps);
+            reload.run(());
             problem.set(None);
             editing.set(None);
             doomed.set(None);
