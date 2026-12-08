@@ -101,6 +101,7 @@ async function medir(browser, nombre, url, { espera = '__mkReady', celular = fal
   const panelN = st.n, panelKb = st.bytes;
   let quieto = 0, vistos = st.n;
   for (let i = 0; i < 90 && quieto < 4; i++) { await q.waitForTimeout(1000); if (st.n === vistos) quieto++; else { quieto = 0; vistos = st.n; } }
+  log('DIAG prefetch ' + JSON.stringify(await q.evaluate(() => ({ links: [...document.querySelectorAll('link[rel=prefetch]')].length, tipo: navigator.connection && navigator.connection.effectiveType, saveData: navigator.connection && navigator.connection.saveData, ancho: innerWidth })).catch((e) => e.message)));
   rows.push({ nombre: 'panel: bajado por adelantado', pedidos: st.n - panelN, kb: Math.round((st.bytes - panelKb) / 1024), wasmKb: 0, segundos: 0 });
   log(`panel: bajado por adelantado ${st.n - panelN} pedidos, ${Math.round((st.bytes - panelKb) / 1024)} KB`);
   const antes = { n: st.n, bytes: st.bytes, wasm: st.wasm };

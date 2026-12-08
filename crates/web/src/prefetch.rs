@@ -249,7 +249,8 @@ pub fn EditorPrefetch(slug: Signal<String>) -> impl IntoView {
     });
 }
 
-/// Computadora (800 px o más), sin ahorro de datos y sin red 2G/3G.
+/// Computadora (800 px o más), sin ahorro de datos y sin red 2G (con 3G sí:
+/// va con la prioridad más baja y cede ante lo que el usuario toca).
 fn worth_it() -> bool {
     let wide = window()
         .match_media("(min-width: 800px)")
@@ -264,7 +265,7 @@ fn worth_it() -> bool {
             get("saveData").and_then(|v| v.as_bool()) == Some(true)
                 || get("effectiveType")
                     .and_then(|v| v.as_string())
-                    .is_some_and(|t| matches!(t.as_str(), "slow-2g" | "2g" | "3g"))
+                    .is_some_and(|t| matches!(t.as_str(), "slow-2g" | "2g"))
         });
     wide && !slow
 }
