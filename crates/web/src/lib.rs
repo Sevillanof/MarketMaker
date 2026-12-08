@@ -41,6 +41,7 @@ mod panel;
 mod payments;
 mod photos;
 mod platform;
+pub mod prefetch;
 mod products;
 mod regret;
 pub mod reports;
@@ -119,7 +120,7 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
                 <script inner_html=KEEP_TAPS></script>
                 <script inner_html=AGENT_LOADER></script>
                 <HydrationScripts options=options.clone()/>
-                {editor_preload(&options)}
+                {prefetch::route_preload()}
                 <MetaTags/>
             </head>
             <body>
@@ -137,7 +138,12 @@ pub fn App() -> impl IntoView {
     provide_meta_context();
     // Uso y abandono: el carrito y las fichas avisan por acá (ver `analytics`).
     provide_context(widgets::UsageHook(Callback::new(|step: &'static str| {
-        analytics::track_client(step, None)
+        analytics::track_client(step, None);
+        // Quien agrega algo al carrito va a ir a «Finalizar compra»: esa
+        // pantalla se baja aparte, y se adelanta para que ya esté.
+        if step == "carrito" {
+            preload_shop();
+        }
     })));
 
     provide_context(panel::NavCache(RwSignal::new(None)));
@@ -184,20 +190,20 @@ pub fn App() -> impl IntoView {
                         <Route path=path!("datos") view={Smooth(leptos_router::Lazy::<StoreInfoRoute>::new())} ssr=SsrMode::Async/>
                     </ParentRoute>
                     <Route path=path!("/admin/uso") view={Smooth(leptos_router::Lazy::<UsageRoute>::new())} ssr=SsrMode::Async/>
-                    <Route path=path!("/comprar") view=Smooth(checkout::CheckoutPage) ssr=SsrMode::Async/>
-                    <Route path=path!("/terminos") view=Smooth(legal::TermsPage)/>
-                    <Route path=path!("/privacidad") view=Smooth(legal::PrivacyPage)/>
-                    <Route path=path!("/arrepentimiento") view=Smooth(regret::RegretPage) ssr=SsrMode::Async/>
-                    <Route path=path!("/pedido/:id") view=Smooth(checkout::OrderPage) ssr=SsrMode::Async/>
+                    <Route path=path!("/comprar") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/terminos") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/privacidad") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/arrepentimiento") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/pedido/:id") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
                     // La cuenta a secas abre los pedidos.
                     <Route path=path!("/mi-cuenta") view=Smooth(|| view! { <Redirect path="/mi-cuenta/pedidos"/> }) ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/entrar") view=Smooth(buyer_ui::BuyerEnterPage) ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/pedidos") view=Smooth(buyer_ui::BuyerOrdersPage) ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/pedidos/:id") view=Smooth(buyer_ui::BuyerOrderPage) ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/favoritos") view=Smooth(buyer_ui::BuyerFavoritesPage) ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/datos") view=Smooth(|| view! { <buyer_ui::BuyerProfilePage section="datos"/> }) ssr=SsrMode::Async/>
-                    <Route path=path!("/mi-cuenta/direcciones") view=Smooth(|| view! { <buyer_ui::BuyerProfilePage section="direcciones"/> }) ssr=SsrMode::Async/>
-                    <Route path=path!("/entrar/pase") view=Smooth(platform::PassPage) ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/entrar") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/pedidos") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/pedidos/:id") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/favoritos") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/datos") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/mi-cuenta/direcciones") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
+                    <Route path=path!("/entrar/pase") view={Smooth(leptos_router::Lazy::<ShopRoute>::new())} ssr=SsrMode::Async/>
                     <Route path=path!("/dev/widgets") view=Smooth(dev::DevWidgetsPage)/>
                     <Route path=path!("/dev/designs") view=Smooth(dev::DevDesignsPage)/>
                     <Route path=path!("/dev/menus") view=Smooth(dev::DevMenusPage)/>
@@ -833,6 +839,53 @@ impl leptos_router::LazyRoute for UsageRoute {
     }
 }
 
+/// Baja de antemano la parte de la compra (ver `ShopRoute`).
+fn preload_shop() {
+    use leptos_router::ChooseView;
+    leptos::task::spawn_local(async {
+        leptos_router::Lazy::<ShopRoute>::new().preload().await;
+    });
+}
+
+// Compra, cuenta del comprador, páginas legales, arrepentimiento y pase de
+// entrada: un solo trozo que se baja al visitar cualquiera de ellas. Una sola
+// ruta aparte (en vez de una por página) evita que el programa se parta en
+// decenas de archivitos que comparten código. Quien solo mira la tienda no
+// baja nada de esto.
+#[derive(Debug)]
+struct ShopRoute;
+
+#[leptos_router::lazy_route]
+impl leptos_router::LazyRoute for ShopRoute {
+    fn data() -> Self {
+        ShopRoute
+    }
+
+    fn view(_this: Self) -> AnyView {
+        let path = use_location().pathname;
+        (move || {
+            let p = path.get();
+            let p = p.trim_end_matches('/');
+            match p {
+                "/comprar" => view! { <checkout::CheckoutPage/> }.into_any(),
+                "/terminos" => view! { <legal::TermsPage/> }.into_any(),
+                "/privacidad" => view! { <legal::PrivacyPage/> }.into_any(),
+                "/arrepentimiento" => view! { <regret::RegretPage/> }.into_any(),
+                "/mi-cuenta/entrar" => view! { <buyer_ui::BuyerEnterPage/> }.into_any(),
+                "/mi-cuenta/pedidos" => view! { <buyer_ui::BuyerOrdersPage/> }.into_any(),
+                "/mi-cuenta/favoritos" => view! { <buyer_ui::BuyerFavoritesPage/> }.into_any(),
+                "/mi-cuenta/datos" => view! { <buyer_ui::BuyerProfilePage section="datos"/> }.into_any(),
+                "/mi-cuenta/direcciones" => view! { <buyer_ui::BuyerProfilePage section="direcciones"/> }.into_any(),
+                "/entrar/pase" => view! { <platform::PassPage/> }.into_any(),
+                _ if p.starts_with("/pedido/") => view! { <checkout::OrderPage/> }.into_any(),
+                _ if p.starts_with("/mi-cuenta/pedidos/") => view! { <buyer_ui::BuyerOrderPage/> }.into_any(),
+                _ => view! { <platform::NotAStore/> }.into_any(),
+            }
+        })
+        .into_any()
+    }
+}
+
 /// `/editor` como ruta que se carga aparte.
 #[derive(Debug)]
 struct EditorRoute;
@@ -845,50 +898,6 @@ impl leptos_router::LazyRoute for EditorRoute {
 
     fn view(_this: Self) -> AnyView {
         view! { <EditorPage/> }.into_any()
-    }
-}
-
-/// La parte del editor que se baja aparte (`split___editor_route_view_*.wasm`):
-/// su nombre lleva un hash que cambia en cada compilación, así que se busca
-/// en la carpeta `pkg` (una sola vez). `None` si no hay (sin `--split`).
-#[cfg(feature = "ssr")]
-fn editor_chunk_url(opts: &LeptosOptions) -> Option<String> {
-    use std::sync::OnceLock;
-    static URL: OnceLock<Option<String>> = OnceLock::new();
-    URL.get_or_init(|| {
-        let pkg = std::path::Path::new(&*opts.site_root).join(&*opts.site_pkg_dir);
-        std::fs::read_dir(pkg).ok()?.flatten().find_map(|e| {
-            let name = e.file_name().to_string_lossy().into_owned();
-            (name.starts_with("split___editor_route_view") && name.ends_with(".wasm"))
-                .then(|| format!("/{}/{name}", opts.site_pkg_dir))
-        })
-    })
-    .clone()
-}
-
-/// En `/editor`, pide ya la parte del editor (en paralelo con el programa
-/// principal): si no, empieza a bajar recién cuando el principal terminó de
-/// arrancar. Va en el `<head>` que arma el servidor (no se hidrata).
-fn editor_preload(options: &LeptosOptions) -> Option<impl IntoView> {
-    #[cfg(feature = "ssr")]
-    {
-        let parts = use_context::<http::request::Parts>()?;
-        if parts.uri.path() != "/editor" {
-            return None;
-        }
-        let href = editor_chunk_url(options)?;
-        Some(
-            leptos::html::link()
-                .rel("preload")
-                .href(href)
-                .r#as("fetch")
-                .crossorigin("anonymous"),
-        )
-    }
-    #[cfg(not(feature = "ssr"))]
-    {
-        let _ = options;
-        None::<()>
     }
 }
 

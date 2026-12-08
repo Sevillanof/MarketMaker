@@ -492,6 +492,8 @@ fn Shell(slug: Signal<String>, section: Signal<Section>, children: Children) -> 
     });
     let reports_new = Signal::derive(move || reports_new.get().unwrap_or(0));
     view! {
+        // Mientras se mira el panel, el editor se va bajando en segundo plano.
+        <crate::prefetch::EditorPrefetch slug/>
         // En pantallas chicas el menú se esconde y se abre con el botón de
         // arriba (cajón de daisyUI: funciona aunque la página no cargó el JS).
         <div data-theme="light" class="drawer min-h-screen bg-base-200 text-base-content lg:drawer-open">

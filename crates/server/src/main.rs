@@ -99,6 +99,8 @@ async fn main() {
     // Generate the list of routes in your Leptos App
     let routes = generate_route_list(App);
     let site_root = leptos_options.site_root.to_string();
+    // El panel adelanta la bajada del editor: necesita saber qué hay en /pkg.
+    web::prefetch::init(format!("{site_root}/pkg"));
 
     // Quién puede entrar (ALLOWED_EMAILS). La cookie de sesión es `Secure`
     // solo en producción, para que funcione en http://localhost.
